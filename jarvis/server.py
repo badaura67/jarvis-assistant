@@ -293,7 +293,13 @@ def create_app(config: JarvisConfig | None = None) -> FastAPI:
             "audit_integrity": {"ok": ok, "entries": count, "message": integrity_msg},
             "alerts": rt.audit.alerts()[:10],
             "tools": rt.tools.list_tools(),
+            "ai_providers": rt.llm.provider_status(),
+            "active_ai": rt.llm.active_provider(),
         }
+
+    @app.get("/api/ai/providers")
+    def ai_providers(_session: dict = Depends(require_owner)) -> dict[str, Any]:
+        return {"mode": rt.config.llm_provider, "active": rt.llm.active_provider(), "providers": rt.llm.provider_status()}
 
     # --- Central AI Brain & Live Task Monitor ---
     @app.post("/api/chat")

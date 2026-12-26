@@ -251,16 +251,31 @@
             <textarea id="customFeedsInput" rows="2" placeholder="https://feeds.bbci.co.uk/news/world/rss.xml"></textarea>
           </div>
           <div class="field">
-            <label for="aiProvider">Optional Cloud AI Brain</label>
+            <label for="aiProvider">AI Brain Mode (Multi-AI Hub + Auto-Fallback)</label>
             <select id="aiProvider">
-              <option value="local">Local Core Only (Offline)</option>
+              <option value="auto">Auto (Try ALL Connected AIs + Free Research)</option>
+              <option value="deepseek">DeepSeek AI (deepseek-flash)</option>
+              <option value="openai">ChatGPT / OpenAI (gpt-4o-mini)</option>
+              <option value="claude">Claude / Anthropic (claude-sonnet-5-5)</option>
               <option value="gemini">Google Gemini (gemini-2.0-flash)</option>
-              <option value="openai">OpenAI (gpt-4o-mini)</option>
+              <option value="groq">Groq Open Models (gpt-oss-120b)</option>
+              <option value="openrouter">OpenRouter (All + Free Models)</option>
+              <option value="mistral">Mistral AI (mistral-small-latest)</option>
+              <option value="custom">Custom OpenAI-Compatible HTTPS</option>
+              <option value="autonomous">Autonomous Local &amp; Free Web Only</option>
             </select>
           </div>
+          <div id="connectedAiBadge" style="font-size:11px;font-family:monospace;color:var(--muted);padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);">
+            No cloud AI keys saved yet — using built-in autonomous tools, Wikipedia, Dictionary, DuckDuckGo, FX &amp; Weather.
+          </div>
           <div id="apiKeyGroup" class="field">
-            <label for="apiKeyInput">API Key (stored strictly on phone)</label>
-            <input id="apiKeyInput" type="password" placeholder="Paste API key here" />
+            <label for="apiKeyInput"><span id="apiKeyLabel">Selected AI API Key</span> <span id="aiKeySavedHint" style="color:var(--muted);font-weight:400;"></span></label>
+            <input id="apiKeyInput" type="password" placeholder="Optional — paste key for selected AI (saved privately on phone)" />
+          </div>
+          <div id="customAiGroup" class="field hidden">
+            <label for="customAiUrl">Custom OpenAI-Compatible Base URL (HTTPS)</label>
+            <input id="customAiUrl" type="url" placeholder="https://api.together.xyz/v1" style="margin-bottom:6px;" />
+            <input id="customAiModel" type="text" placeholder="Model name (e.g. meta-llama/Llama-3.3-70B-Instruct-Turbo)" />
           </div>
           <div style="display:flex;justify-content:space-between;gap:8px;padding-top:6px;">
             <button id="clearChatBtn" class="btn danger" type="button">Clear Chat</button>
@@ -280,13 +295,13 @@
       }
       const hasNative = () => !!(window.AndroidJarvis && window.AndroidJarvis.isAvailable && window.AndroidJarvis.isAvailable());
 
-      const STORAGE_KEY = 'jarvis_pwa_state_v4';
+      const STORAGE_KEY = 'jarvis_pwa_state_v5';
       const defaultState = {
         userName: 'sir', persona: 'classic', voiceURI: '', voiceRate: 0.92, voicePitch: 0.76, muted: false,
         elVoiceId: 'onwK4e9ZLuTAKqWW03F9',
-        provider: 'local', apiKey: '', updateIntervalHours: 24, customFeeds: [],
+        provider: 'auto', apiKey: '', aiKeys: {}, customAiUrl: '', customAiModel: '', updateIntervalHours: 24, customFeeds: [],
         lastIntelDate: '', lastIntelTimestamp: 0, lastSourcesOk: 0, intelFeed: [], dailyHistory: [],
-        notes: [{ id: 'n1', text: 'Tap Live "Hey Jarvis" to talk hands-free anytime.', createdAt: Date.now() }],
+        notes: [{ id: 'n1', text: 'Ask anything or chain tasks — e.g. "100 usd to inr and then set a timer for 2 minutes".', createdAt: Date.now() }],
         messages: []
       };
 
@@ -370,8 +385,8 @@
 
       function setStatus(next, note) {
         status = next;
-        const brain = state.provider !== 'local' && state.apiKey ? (state.provider === 'gemini' ? 'Gemini' : 'OpenAI') : 'Local Core';
-        statusLabel.textContent = next === 'listening' ? 'Listening · Speak Now' : next === 'standby_wake' ? 'Live · Say "Hey Jarvis"' : next === 'thinking' ? `Thinking · ${brain}` : next === 'speaking' ? 'Speaking · Jarvis' : `Standby · ${brain}`;
+        const brain = typeof activeBrainLabel === 'function' ? activeBrainLabel() : 'Auto Core';
+        statusLabel.textContent = next === 'listening' ? 'Listening · Speak Now' : next === 'standby_wake' ? 'Live · Say "Hey Jarvis"' : next === 'thinking' ? `Working · ${brain}` : next === 'speaking' ? 'Speaking · Jarvis' : `Standby · ${brain}`;
         statusDot.style.background = next === 'listening' ? '#f59e0b' : next === 'speaking' ? '#22d3ee' : '#22c55e';
         orbStateText.textContent = next === 'idle' ? 'TAP' : next === 'standby_wake' ? 'READY' : next.toUpperCase();
         orbSubText.textContent = next === 'idle' ? 'VOICE' : next === 'standby_wake' ? 'HEY JARVIS' : next === 'speaking' ? 'STOP' : brain.toUpperCase();
@@ -643,60 +658,444 @@
         drawerNotesList.querySelectorAll('[data-dn]').forEach((b) => b.onclick = () => { state.notes = state.notes.filter((x) => x.id !== b.dataset.dn); saveState(); renderLists(); });
       }
 
-      async function fetchWeather(city) {
-        const g = await (await fetchTO(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&format=json`)).json();
-        const p = g.results?.[0]; if (!p) return { text: `I couldn't locate "${city}", ${state.userName}.` };
-        const w = (await (await fetchTO(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`)).json()).current;
-        return { text: `Outside in ${p.name}, it is currently ${w.temperature_2m} degrees Celsius, humidity ${w.relative_humidity_2m} percent, and winds at ${w.wind_speed_10m} kilometers per hour, ${state.userName}.` };
-      }
-
-      async function askAI(prompt) {
-        const top = state.intelFeed.slice(0, 5).map((x) => `- [${x.source}] ${x.title}`).join('\n');
-        const style = state.persona === 'tactical' ? 'Speak in crisp tactical HUD style.' : state.persona === 'warm' ? 'Speak warmly and casually.' : 'Speak unmistakably like Paul Bettany as J.A.R.V.I.S.: refined British butler poise, understated dry wit, calm intelligence.';
-        const sys = `You are J.A.R.V.I.S. ${style} Address user as "${state.userName}". Today is ${todayKey()}. Reply in 1-3 natural spoken sentences without markdown.\nLatest headlines:\n${top}`;
-        if (state.provider === 'gemini') {
-          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(state.apiKey)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: prompt }] }] }) });
-          if (!r.ok) throw new Error(`Gemini ${r.status}`); return (await r.json()).candidates?.[0]?.content?.parts?.[0]?.text || 'No response.';
+      // --- Native HTTPS Promise Bridge (Zero CORS on Android!) ---
+      const _httpWaiters = {};
+      let _httpSeq = 1;
+      window.__jarvisHttpDone = (reqId, ok, statusCode, body) => {
+        const w = _httpWaiters[reqId];
+        if (!w) return;
+        delete _httpWaiters[reqId];
+        clearTimeout(w.tid);
+        if (ok) w.resolve(body);
+        else w.reject(new Error(`HTTP ${statusCode}: ${body}`));
+      };
+      function nativeGetJson(url, ms = 9000) {
+        if (!hasNative() || !window.AndroidJarvis.nativeGetAsync) {
+          return fetchTO(url, ms).then((r) => r.json());
         }
-        const r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.apiKey}` }, body: JSON.stringify({ model: 'gpt-4o-mini', messages: [{ role: 'system', content: sys }, { role: 'user', content: prompt }], max_tokens: 220 }) });
-        if (!r.ok) throw new Error(`OpenAI ${r.status}`); return (await r.json()).choices?.[0]?.message?.content || 'No response.';
+        return new Promise((resolve, reject) => {
+          const id = 'get_' + (_httpSeq++);
+          const tid = setTimeout(() => { delete _httpWaiters[id]; reject(new Error('timeout')); }, ms);
+          _httpWaiters[id] = {
+            tid,
+            resolve: (body) => { try { resolve(JSON.parse(body)); } catch (e) { reject(e); } },
+            reject
+          };
+          window.AndroidJarvis.nativeGetAsync(id, url);
+        });
+      }
+      function nativeCallAi(providerId, systemPrompt, userPrompt, ms = 22000) {
+        return new Promise((resolve, reject) => {
+          const id = 'ai_' + (_httpSeq++);
+          const tid = setTimeout(() => { delete _httpWaiters[id]; reject(new Error('timeout')); }, ms);
+          _httpWaiters[id] = { tid, resolve, reject };
+          window.AndroidJarvis.callAiAsync(id, providerId, systemPrompt, userPrompt);
+        });
       }
 
-      async function handleCommand(raw, { spoken = false } = {}) {
-        const input = raw.trim(); if (!input) return;
-        addMessage('user', input); cmdInput.value = ''; setStatus('thinking', `Processing: "${input}"`); if (!spoken) playChime('ack');
+      const AI_ORDER = ['deepseek', 'openai', 'claude', 'gemini', 'groq', 'openrouter', 'mistral', 'custom'];
+      const AI_LABELS = {
+        deepseek: 'DeepSeek AI', openai: 'ChatGPT (OpenAI)', claude: 'Claude', gemini: 'Gemini',
+        groq: 'Groq', openrouter: 'OpenRouter', mistral: 'Mistral', custom: 'Custom AI'
+      };
+      function getConfiguredAIs() {
+        if (hasNative() && window.AndroidJarvis.getConfiguredProvidersJson) {
+          try { return JSON.parse(window.AndroidJarvis.getConfiguredProvidersJson()); } catch { return []; }
+        }
+        const keys = state.aiKeys || {};
+        return AI_ORDER.filter((p) => p === 'custom' ? !!(state.customAiUrl || '').trim() : !!(keys[p] || (p === 'gemini' && state.apiKey)).trim());
+      }
+      function activeBrainLabel() {
+        if (state.provider === 'autonomous') return 'Autonomous Core';
+        const list = getConfiguredAIs();
+        if (state.provider !== 'auto' && list.includes(state.provider)) return AI_LABELS[state.provider] || state.provider;
+        if (list.length) return `Auto (${AI_LABELS[list[0]] || list[0]})`;
+        return 'Autonomous Core';
+      }
+
+      async function fetchWeather(city) {
+        const errs = [];
+        try {
+          const g = await nativeGetJson(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&format=json`);
+          const p = g.results?.[0];
+          if (p) {
+            const w = (await nativeGetJson(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`)).current;
+            return { ok: true, text: `Outside in ${p.name}, it is currently ${w.temperature_2m}°C, humidity ${w.relative_humidity_2m}%, and winds at ${w.wind_speed_10m} km/h, ${state.userName}.` };
+          }
+        } catch (e) { errs.push(`Open-Meteo: ${e.message}`); }
+        try {
+          const wttr = await nativeGetJson(`https://wttr.in/${encodeURIComponent(city)}?format=j1`);
+          const cur = (wttr.current_condition || [{}])[0];
+          const desc = ((cur.weatherDesc || [{}])[0]).value || 'clear';
+          return { ok: true, text: `In ${city}, it is ${cur.temp_C}°C (${desc}), humidity ${cur.humidity}%, ${state.userName}.` };
+        } catch (e) { errs.push(`wttr.in: ${e.message}`); }
+        return { ok: false, text: `I tried both Open-Meteo and wttr.in for ${city}, ${state.userName}, but neither responded (${errs.join('; ')}). Check your internet connection.` };
+      }
+
+      async function convertCurrency(amount, fc, tc) {
+        const data = await nativeGetJson(`https://open.er-api.com/v6/latest/${encodeURIComponent(fc)}`);
+        const rate = (data.rates || {})[tc];
+        if (!rate) throw new Error(`rate unavailable for ${fc} to ${tc}`);
+        const out = (amount * rate).toLocaleString(undefined, { maximumFractionDigits: 2 });
+        return `${amount} ${fc} is approximately ${out} ${tc} (1 ${fc} = ${Number(rate).toFixed(4)} ${tc}), ${state.userName}.`;
+      }
+
+      function convertUnits(val, rawFrom, rawTo) {
+        const aliases = {
+          kilometer: 'km', kilometre: 'km', mile: 'mi', meter: 'm', metre: 'm', centimeter: 'cm', foot: 'ft', feet: 'ft', inch: 'in', inche: 'in',
+          kilogram: 'kg', gram: 'g', pound: 'lb', ounce: 'oz', celsius: 'c', centigrade: 'c', fahrenheit: 'f', kelvin: 'k', hour: 'hr', minute: 'min', second: 'sec'
+        };
+        const f = aliases[rawFrom.toLowerCase().replace(/s$/, '')] || rawFrom.toLowerCase().replace(/s$/, '');
+        const t = aliases[rawTo.toLowerCase().replace(/s$/, '')] || rawTo.toLowerCase().replace(/s$/, '');
+        if (['c', 'f', 'k'].includes(f) && ['c', 'f', 'k'].includes(t)) {
+          const c = f === 'c' ? val : f === 'f' ? (val - 32) * 5 / 9 : val - 273.15;
+          const out = +(t === 'c' ? c : t === 'f' ? c * 9 / 5 + 32 : c + 273.15).toFixed(2);
+          return `${val}°${f.toUpperCase()} equals ${out}°${t.toUpperCase()}, ${state.userName}.`;
+        }
+        const groups = [
+          { m: 1, km: 1000, cm: 0.01, mm: 0.001, mi: 1609.344, ft: 0.3048, in: 0.0254 },
+          { g: 1, kg: 1000, lb: 453.59237, oz: 28.349523 },
+          { b: 1, kb: 1024, mb: 1024 ** 2, gb: 1024 ** 3, tb: 1024 ** 4 },
+          { sec: 1, min: 60, hr: 3600, day: 86400 }
+        ];
+        for (const grp of groups) {
+          if (grp[f] && grp[t]) {
+            const out = +((val * grp[f]) / grp[t]).toFixed(4);
+            return `${val} ${f} equals ${out} ${t}, ${state.userName}.`;
+          }
+        }
+        return null;
+      }
+
+      async function lookupDictionary(word) {
+        const clean = word.replace(/[^a-zA-Z-]/g, '').toLowerCase();
+        const data = await nativeGetJson(`https://api.dictionaryapi.dev/v2/entries/en/${encodeURIComponent(clean)}`);
+        const m = data?.[0]?.meanings?.[0];
+        const d = m?.definitions?.[0];
+        if (!d) return null;
+        return `${clean} (${m.partOfSpeech}): ${d.definition}` + (d.example ? ` Example: "${d.example}"` : '');
+      }
+
+      async function lookupKnowledge(query) {
+        const q = query.trim();
+        // 1. Wikipedia REST Summary
+        try {
+          const slug = encodeURIComponent(q.replace(/\s+/g, '_'));
+          const w = await nativeGetJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`);
+          if (w.extract && w.type !== 'disambiguation') {
+            return { text: w.extract.slice(0, 420), source: 'Wikipedia', url: w.content_urls?.mobile?.page || '' };
+          }
+        } catch {}
+        // 2. Wikipedia Search -> top article summary
+        try {
+          const s = await nativeGetJson(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&format=json&origin=*&srlimit=2`);
+          const title = s?.query?.search?.[0]?.title;
+          if (title) {
+            const w = await nativeGetJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/\s+/g, '_'))}`);
+            if (w.extract) {
+              return { text: `${title}: ${w.extract.slice(0, 400)}`, source: 'Wikipedia', url: w.content_urls?.mobile?.page || '' };
+            }
+          }
+        } catch {}
+        // 3. DuckDuckGo Instant Answer
+        try {
+          const d = await nativeGetJson(`https://api.duckduckgo.com/?q=${encodeURIComponent(q)}&format=json&no_html=1&skip_disambig=1`);
+          const ans = (d.AbstractText || d.Answer || '').trim();
+          if (ans) return { text: ans.slice(0, 420), source: d.AbstractSource || 'DuckDuckGo', url: d.AbstractURL || '' };
+        } catch {}
+        return null;
+      }
+
+      function draftLocally(text) {
+        const l = text.toLowerCase();
+        if (/leave|sick|fever|absent/.test(l)) {
+          return `Here is a ready-to-send draft, ${state.userName}:\nSubject: Leave Request for Tomorrow\n\nHello,\nI am feeling unwell and would like to take leave tomorrow to recover. I will catch up on pending work upon my return. Thank you for understanding.\n\nBest regards,`;
+        }
+        if (/email|mail|message|letter/.test(l)) {
+          const topic = text.replace(/^(?:write|draft|compose)\s+(?:an?\s+)?(?:email|mail|message|letter)\s*(?:about|for|to)?\s*/i, '').trim() || 'your request';
+          return `Draft prepared, ${state.userName}:\nSubject: ${topic.slice(0, 50)}\n\nHello,\nI am writing regarding ${topic}. Please let me know the next steps or a convenient time to discuss.\n\nBest regards,`;
+        }
+        return `Action plan prepared for "${text}", ${state.userName}:\n1. Clarify the exact goal and deadline.\n2. Break it into 3 focused 25-minute blocks.\n3. Tackle the highest-impact step first and log progress in your Notes.\n4. Review and refine tomorrow.`;
+      }
+
+      function safeCalc(expr) {
+        const c = expr.replace(/×/g, '*').replace(/÷/g, '/').replace(/\^/g, '**').replace(/[^0-9+\-*/().%\s]/g, '');
+        if (!c.trim() || !/[0-9]/.test(c)) return null;
+        try { const r = Function(`"use strict"; return (${c});`)(); return typeof r === 'number' && Number.isFinite(r) ? Math.round(r * 1e6) / 1e6 : null; } catch { return null; }
+      }
+
+      async function askMultiAI(prompt) {
+        if (state.provider === 'autonomous') return { text: '', provider: '', errors: [] };
+        const configured = getConfiguredAIs();
+        const chain = state.provider !== 'auto' && configured.includes(state.provider)
+          ? [state.provider, ...configured.filter((p) => p !== state.provider)]
+          : configured;
+        if (!chain.length) return { text: '', provider: '', errors: [] };
+
+        const top = state.intelFeed.slice(0, 4).map((x) => `- [${x.source}] ${x.title}`).join('\n');
+        const style = state.persona === 'tactical' ? 'Speak in crisp tactical HUD style.' : state.persona === 'warm' ? 'Speak warmly and casually.' : 'Speak unmistakably like Paul Bettany as J.A.R.V.I.S.: deep-voiced refined British butler poise, understated dry wit, calm intelligence.';
+        const sys = `You are J.A.R.V.I.S. ${style} Address user as "${state.userName}". Today is ${todayKey()}. Solve tasks directly and reply in 1-3 natural spoken sentences without markdown.\nLatest headlines:\n${top}`;
+        const errors = [];
+
+        for (const pid of chain) {
+          try {
+            if (hasNative() && window.AndroidJarvis.callAiAsync) {
+              const reply = await nativeCallAi(pid, sys, prompt);
+              if (reply && reply.trim()) return { text: reply.trim(), provider: pid, errors };
+            } else {
+              const key = (state.aiKeys && state.aiKeys[pid]) || (pid === 'gemini' ? state.apiKey : '');
+              if (pid === 'gemini') {
+                const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: prompt }] }] }) });
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                const t = (await r.json()).candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+                if (t) return { text: t, provider: pid, errors };
+              } else if (pid === 'claude') {
+                throw new Error('Claude direct browser calls require the Android APK or backend server (CORS)');
+              } else {
+                const endpoints = {
+                  deepseek: ['https://api.deepseek.com/chat/completions', 'deepseek-flash'],
+                  openai: ['https://api.openai.com/v1/chat/completions', 'gpt-4o-mini'],
+                  groq: ['https://api.groq.com/openai/v1/chat/completions', 'openai/gpt-oss-120b'],
+                  openrouter: ['https://openrouter.ai/api/v1/chat/completions', 'openrouter/free'],
+                  mistral: ['https://api.mistral.ai/v1/chat/completions', 'mistral-small-latest'],
+                  custom: [(state.customAiUrl || '').replace(/\/+$/, '') + '/chat/completions', state.customAiModel || 'gpt-4o-mini']
+                };
+                const [url, model] = endpoints[pid] || [];
+                if (!url) throw new Error('unknown endpoint');
+                const hdrs = { 'Content-Type': 'application/json' };
+                if (key) hdrs.Authorization = `Bearer ${key}`;
+                const r = await fetch(url, { method: 'POST', headers: hdrs, body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, { role: 'user', content: prompt }], max_tokens: 300 }) });
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                const t = (await r.json()).choices?.[0]?.message?.content?.trim();
+                if (t) return { text: t, provider: pid, errors };
+              }
+            }
+          } catch (e) {
+            errors.push(`${AI_LABELS[pid] || pid}: ${e.message}`);
+          }
+        }
+        return { text: '', provider: '', errors };
+      }
+
+      async function executeClause(clause, { spoken = false } = {}) {
+        const input = clause.trim(); if (!input) return { text: '', actions: [] };
         const l = input.toLowerCase(), u = state.userName;
-        if (/^(thank you|thanks|cheers)/.test(l)) return addMessage('assistant', personaReply('thanks'), [], true);
-        if (/^(hi|hello|hey|good day)\b/.test(l) && l.length < 28) return addMessage('assistant', personaReply('greeting'), [], true);
-        if (/joke|funny|wit/.test(l)) return addMessage('assistant', personaReply('joke'), [], true);
-        if (/(update|refresh|sync)\s*(news|intel|headlines)?/.test(l)) { addMessage('assistant', `Right away, ${u}. Scanning global intelligence channels.`, [], spoken); await syncAllNews({ silent: false, announce: true }); return; }
-        if (/archive|yesterday/.test(l)) { openIntel('All', 'archive'); return addMessage('assistant', `Here is your seven-day intelligence archive, ${u}.`, [{ label: 'Open Archive', openIntel: true }], true); }
+
+        // 1. Direct persona & chit-chat
+        if (/^(thank you|thanks|cheers)/.test(l)) return { text: personaReply('thanks'), actions: [] };
+        if (/^(hi|hello|hey|good day)\b/.test(l) && l.length < 28) return { text: personaReply('greeting'), actions: [] };
+        if (/joke|funny|wit/.test(l)) return { text: personaReply('joke'), actions: [] };
+        if (/who are you|your name/.test(l)) {
+          return { text: `I am J.A.R.V.I.S. — operating via ${activeBrainLabel()} with autonomous research, news, weather, currency, unit conversion, and phone actions, ${u}.`, actions: [] };
+        }
+        if (/\b(flip a coin|toss a coin|coin flip)\b/.test(l)) return { text: `It landed on ${Math.random() < 0.5 ? 'Heads' : 'Tails'}, ${u}.`, actions: [] };
+        if (/\b(roll a die|roll a dice|dice roll)\b/.test(l)) return { text: `The die rolled a ${Math.floor(Math.random() * 6) + 1}, ${u}.`, actions: [] };
+
+        // 2. Time / Date / Timers / Notes
+        if (/\b(time|clock)\b/.test(l) && l.length < 38) return { text: `The time is ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}, ${u}.`, actions: [] };
+        if (/\b(date|day|today)\b/.test(l) && l.length < 38) return { text: `Today is ${new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}, ${u}.`, actions: [] };
+        const tm = l.match(/timer.*?(\d+)\s*(s|sec|second|seconds|m|min|minute|minutes|h|hr|hour|hours)/i);
+        if (tm) {
+          const q = +tm[1], unit = tm[2][0];
+          startTimer(unit === 'h' ? q * 3600 : unit === 'm' ? q * 60 : q, `${q}${unit} Timer`);
+          return { text: `Right away, ${u}. Timer set for ${q} ${unit === 'h' ? 'hour' : unit === 'm' ? 'minute' : 'second'}${q > 1 ? 's' : ''}.`, actions: [] };
+        }
+        const nm = input.match(/^(?:add\s+note|note|remember|remind me to)[:\s]+(.+)/i);
+        if (nm) {
+          state.notes.unshift({ id: 'n' + Date.now(), text: nm[1].trim(), createdAt: Date.now() });
+          saveState(); renderLists();
+          return { text: `Consider it noted, ${u}: "${nm[1].trim()}".`, actions: [] };
+        }
+        if (/(show|list|read|my)\s+(notes|reminders)/.test(l)) {
+          return { text: state.notes.length ? `Your notes:\n${state.notes.slice(0, 6).map((n, i) => `${i + 1}. ${n.text}`).join('\n')}` : `Your notes bank is clear, ${u}.`, actions: [] };
+        }
+
+        // 3. News / Briefing / Archive
+        if (/(update|refresh|sync)\s*(news|intel|headlines)?/.test(l)) {
+          await syncAllNews({ silent: true, announce: false });
+          return { text: state.intelFeed.length ? `Intel refreshed: ${state.intelFeed.length} stories from ${state.lastSourcesOk} sources, ${u}.` : `I tried refreshing global news feeds, ${u}, but could not reach them right now.`, actions: [{ label: 'Open Intel Feed', openIntel: true }] };
+        }
+        if (/archive|yesterday/.test(l)) { openIntel('All', 'archive'); return { text: `Here is your seven-day intelligence archive, ${u}.`, actions: [{ label: 'Open Archive', openIntel: true }] }; }
         if (/\b(news|headlines|intel|updates?)\b/.test(l)) {
-          let cat = /india/.test(l) ? 'India' : /tech|ai/.test(l) ? 'Tech' : /science|space/.test(l) ? 'Science' : /world|global/.test(l) ? 'World' : 'All';
+          const cat = /india/.test(l) ? 'India' : /tech|ai/.test(l) ? 'Tech' : /science|space/.test(l) ? 'Science' : /world|global/.test(l) ? 'World' : 'All';
           if (!state.intelFeed.length) await syncAllNews({ silent: true, announce: false });
           const m = (cat === 'All' ? state.intelFeed : state.intelFeed.filter((x) => x.category === cat)).slice(0, 3);
-          return addMessage('assistant', m.length ? `Latest ${cat} developments, ${u}. ${m.map((x, i) => `${i + 1}: ${x.title}, via ${x.source}.`).join(' ')}` : `No cached ${cat} stories yet, ${u}.`, [{ label: 'Open Intel Feed', openIntel: true }], true);
+          return { text: m.length ? `Latest ${cat} developments, ${u}. ${m.map((x, i) => `${i + 1}: ${x.title}, via ${x.source}.`).join(' ')}` : `I tried fetching ${cat} news, ${u}, but no feeds responded right now.`, actions: [{ label: 'Open Intel Feed', openIntel: true }] };
         }
         if (/briefing|good morning|good afternoon|good evening/.test(l)) {
           if (needsAutoUpdate()) await syncAllNews({ silent: true, announce: false });
           const bat = batteryLevel !== null ? `Power reserves at ${batteryLevel} percent. ` : '';
           const top = state.intelFeed.slice(0, 2).map((m) => m.title).join('. Also, ');
-          return addMessage('assistant', `Good day, ${u}. ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. ${bat}${state.notes.length} notes, ${timers.length} timers.` + (top ? ` Top reports: ${top}.` : ''), [{ label: 'Open Intel Feed', openIntel: true }], true);
+          return { text: `Good day, ${u}. ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. ${bat}${state.notes.length} notes, ${timers.length} timers.` + (top ? ` Top reports: ${top}.` : ''), actions: [{ label: 'Open Intel Feed', openIntel: true }] };
         }
-        if (/\btime\b/.test(l) && l.length < 36) return addMessage('assistant', `The time is ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}, ${u}.`, [], true);
-        const tm = l.match(/timer.*?(\d+)\s*(s|sec|m|min|h|hr)/i);
-        if (tm) { const q = +tm[1], unit = tm[2][0]; startTimer(unit === 'h' ? q * 3600 : unit === 'm' ? q * 60 : q, `${q}${unit} Timer`); return addMessage('assistant', `Right away, ${u}. Timer set.`, [], true); }
-        const nm = input.match(/^(?:note|remember|remind me to)[:\s]+(.+)/i);
-        if (nm) { state.notes.unshift({ id: 'n' + Date.now(), text: nm[1].trim(), createdAt: Date.now() }); saveState(); renderLists(); return addMessage('assistant', `Consider it noted, ${u}: "${nm[1].trim()}".`, [], true); }
+
+        // 4. Math / Percentages / Units / Currency
+        const pct = l.match(/(\d+(?:\.\d+)?)\s*%\s*of\s*(\d+(?:\.\d+)?)/);
+        if (pct) return { text: `${pct[1]}% of ${pct[2]} equals ${+((+pct[1] / 100) * +pct[2]).toFixed(4)}, ${u}.`, actions: [] };
+        const calcM = input.match(/^(?:calculate|calc|compute|solve|what is)\s+([0-9+\-*/×÷^().%\s]+)$/i);
+        if (calcM || (/^[0-9+\-*/×÷^().%\s]+$/.test(input) && /[+\-*/×÷^]/.test(input))) {
+          const ans = safeCalc(calcM ? calcM[1] : input);
+          if (ans !== null) return { text: `That equals ${ans}, ${u}.`, actions: [] };
+        }
+        const fx = input.match(/(?:convert\s+)?(\d+(?:\.\d+)?)\s*([a-zA-Z]{3})\s+(?:to|in|into)\s+([a-zA-Z]{3})\b/i);
+        if (fx && ['USD', 'INR', 'EUR', 'GBP', 'AED', 'JPY', 'AUD', 'CAD', 'SGD', 'CNY', 'SAR'].includes(fx[2].toUpperCase())) {
+          try { return { text: await convertCurrency(+fx[1], fx[2].toUpperCase(), fx[3].toUpperCase()), actions: [] }; }
+          catch (e) { return { text: `I tried live exchange rates for ${fx[2].toUpperCase()} to ${fx[3].toUpperCase()}, ${u}, but the FX service failed (${e.message}).`, actions: [{ label: 'Google FX', href: `https://www.google.com/search?q=${encodeURIComponent(input)}` }] }; }
+        }
+        const un = l.match(/(?:convert\s+)?(-?\d+(?:\.\d+)?)\s*(km|kilometers?|kilometres?|mi|miles?|m|meters?|metres?|cm|ft|feet|foot|in|inch|inches|kg|kilograms?|g|grams?|lb|pounds?|oz|ounces?|c|celsius|f|fahrenheit|k|kelvin|kb|mb|gb|tb|hr|hours?|min|minutes?|sec|seconds?)\s+(?:to|in|into)\s+([a-zA-Z]+)/);
+        if (un) {
+          const uRes = convertUnits(+un[1], un[2], un[3]);
+          if (uRes) return { text: uRes, actions: [] };
+        }
+
+        // 5. Weather (Open-Meteo + wttr.in fallback)
         const wm = input.match(/weather(?:\s+(?:in|for|at))?\s+([a-zA-Z\s,]+)\??$/i);
-        if (wm) { try { const r = await fetchWeather(wm[1].trim()); return addMessage('assistant', r.text, [], true); } catch { return addMessage('assistant', `Weather channels unavailable, ${u}.`, [], true); } }
-        if (state.provider !== 'local' && state.apiKey) { try { return addMessage('assistant', await askAI(input), [], true); } catch (e) { return addMessage('assistant', `Cloud error: ${e.message}`, [], false); } }
-        return addMessage('assistant', `I haven't been fitted with a local subroutine for "${input}", ${u}. Connect Gemini or OpenAI in Settings for full conversation.`, [{ label: `Search "${input}"`, href: `https://www.google.com/search?q=${encodeURIComponent(input)}` }], true);
+        if (wm) {
+          const w = await fetchWeather(wm[1].trim());
+          return { text: w.text, actions: w.ok ? [] : [{ label: 'Google Weather', href: `https://www.google.com/search?q=weather+${encodeURIComponent(wm[1].trim())}` }] };
+        }
+
+        // 6. Dictionary
+        const dm = input.match(/^(?:define|meaning of|definition of|what does)\s+([a-zA-Z\-]+)(?:\s+mean)?\??$/i);
+        if (dm) {
+          try { const def = await lookupDictionary(dm[1]); if (def) return { text: def, actions: [] }; } catch {}
+        }
+
+        // 7. Phone Actions (Call / WhatsApp / SMS / Email / Maps / YouTube / Search / Open URL)
+        const callM = input.match(/^call\s+(.+)/i);
+        if (callM) {
+          const digits = callM[1].replace(/[^\d+]/g, '');
+          const href = digits.length >= 3 ? `tel:${digits}` : `https://www.google.com/search?q=${encodeURIComponent(callM[1])}`;
+          if (hasNative() && digits.length >= 3) window.AndroidJarvis.openSafeUrl(href);
+          return { text: `Opening dialer for ${callM[1]}, ${u}.`, actions: [{ label: digits.length >= 3 ? `Dial ${digits}` : `Search ${callM[1]}`, href }] };
+        }
+        const waM = input.match(/^whatsapp\s+(\+?\d[\d\s\-]{6,})\s*(.*)/i);
+        if (waM) {
+          const num = waM[1].replace(/[^\d]/g, '');
+          const href = `https://wa.me/${num}${waM[2] ? `?text=${encodeURIComponent(waM[2].trim())}` : ''}`;
+          if (hasNative()) window.AndroidJarvis.openSafeUrl(href);
+          return { text: `Opening WhatsApp chat, ${u}.`, actions: [{ label: 'Open WhatsApp', href }] };
+        }
+        const smsM = input.match(/^(?:sms|text)\s+(\+?\d[\d\s\-]{4,})\s*(.*)/i);
+        if (smsM) {
+          const href = `sms:${smsM[1].replace(/[^\d+]/g, '')}${smsM[2] ? `?body=${encodeURIComponent(smsM[2].trim())}` : ''}`;
+          if (hasNative()) window.AndroidJarvis.openSafeUrl(href);
+          return { text: `Prepared SMS, ${u}.`, actions: [{ label: 'Open SMS', href }] };
+        }
+        const mapM = input.match(/^(?:map|directions to|navigate to|find)\s+(.+)/i);
+        if (mapM) {
+          const href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapM[1].trim())}`;
+          if (hasNative()) window.AndroidJarvis.openSafeUrl(href);
+          return { text: `Navigation ready for ${mapM[1].trim()}, ${u}.`, actions: [{ label: 'Open Maps', href }] };
+        }
+        const ytM = input.match(/^(?:youtube|play)\s+(.+)/i);
+        if (ytM) {
+          const href = `https://www.youtube.com/results?search_query=${encodeURIComponent(ytM[1].trim())}`;
+          return { text: `Prepared YouTube search for "${ytM[1].trim()}", ${u}.`, actions: [{ label: 'Open YouTube', href }] };
+        }
+        const srchM = input.match(/^(?:search|google|look up)\s+(.+)/i);
+        if (srchM) {
+          const q = srchM[1].trim();
+          const k = await lookupKnowledge(q);
+          const links = [{ label: 'Google', href: `https://www.google.com/search?q=${encodeURIComponent(q)}` }, { label: 'YouTube', href: `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}` }];
+          if (k) return { text: `${k.text} (${k.source})`, actions: links };
+          return { text: `Here are live search results links for "${q}", ${u}.`, actions: links };
+        }
+        const openUrl = input.match(/^open\s+(https?:\/\/[^\s]+)/i);
+        if (openUrl) {
+          if (hasNative()) window.AndroidJarvis.openSafeUrl(openUrl[1]);
+          return { text: `Opening ${openUrl[1]}, ${u}.`, actions: [{ label: 'Open Link', href: openUrl[1] }] };
+        }
+
+        // 8. Multi-AI Hub (Auto-failover across DeepSeek, OpenAI, Claude, Gemini, Groq, OpenRouter, Mistral, Custom)
+        const aiRes = await askMultiAI(input);
+        if (aiRes.text) {
+          return { text: aiRes.text, actions: [], tag: AI_LABELS[aiRes.provider] || aiRes.provider };
+        }
+
+        // 9. Autonomous Memory Recall
+        const words = l.split(/\s+/).filter((w) => w.length > 3);
+        const memHit = state.notes.find((n) => words.some((w) => n.text.toLowerCase().includes(w)));
+        if (memHit && /\b(my|note|remember|recall|what did)\b/.test(l)) {
+          return { text: `From your notes, ${u}: ${memHit.text}`, actions: [] };
+        }
+
+        // 10. Autonomous Zero-Key Knowledge Engine (Wikipedia Summary -> Wiki Search -> DuckDuckGo)
+        const cleanQ = input.replace(/^(?:who is|who was|what is|what are|what was|tell me about|explain|how does|how do|why is|where is|when was|find out about)\s+/i, '').replace(/[?!.]+$/, '').trim();
+        if (cleanQ.length >= 2) {
+          const k = await lookupKnowledge(cleanQ);
+          if (k) {
+            return {
+              text: `${k.text} (Source: ${k.source})`,
+              actions: k.url ? [{ label: `Read on ${k.source}`, href: k.url }] : []
+            };
+          }
+        }
+
+        // 11. Local Writing / Planning Fallback
+        if (/\b(email|letter|message|plan|schedule|routine|checklist|study|workout|draft|write)\b/.test(l)) {
+          return { text: draftLocally(input), actions: [] };
+        }
+
+        // 12. Honest Failure Report (never lazily says "connect Gemini or ChatGPT"!)
+        const tried = ['local tools', 'memory'];
+        if (aiRes.errors.length) tried.push(`cloud AIs (${aiRes.errors.slice(0, 2).join('; ')})`);
+        tried.push('Wikipedia', 'DuckDuckGo');
+        return {
+          text: `I tried solving "${input}" myself using ${tried.join(', ')}, ${u}, but couldn't get a complete answer right now${aiRes.errors.length ? ' (connected AI returned an error)' : ' (offline lookups returned no direct match)'}. Tap below to search directly, or add another AI engine in Settings (DeepSeek, OpenRouter free models, Groq, Claude, ChatGPT, or Gemini).`,
+          actions: [{ label: `Search "${input}"`, href: `https://www.google.com/search?q=${encodeURIComponent(input)}` }]
+        };
+      }
+
+      async function handleCommand(raw, { spoken = false } = {}) {
+        const input = raw.trim(); if (!input) return;
+        addMessage('user', input); cmdInput.value = '';
+        setStatus('thinking', `Working on: "${input}"`);
+        if (!spoken) playChime('ack');
+
+        // Multi-step task planner: split chained instructions ("... and then ...")
+        const parts = input.split(/\s+(?:and then|then|after that|;)\s+/i).map((s) => s.trim()).filter(Boolean);
+        const texts = [], actions = [];
+        for (const p of parts.slice(0, 4)) {
+          try {
+            const res = await executeClause(p, { spoken });
+            if (res.text) texts.push(res.text);
+            if (res.actions?.length) actions.push(...res.actions);
+          } catch (e) {
+            texts.push(`Ran into a problem on "${p}" (${e.message}), ${state.userName}.`);
+          }
+        }
+        setStatus(wakeEnabled ? 'standby_wake' : 'idle');
+        addMessage('assistant', texts.join('\n\n') || `Done, ${state.userName}.`, actions.slice(0, 4), true);
       }
 
       if ('getBattery' in navigator) navigator.getBattery().then((b) => { batteryLevel = Math.round(b.level * 100); batteryCharging = b.charging; }).catch(() => {});
 
       const elVoiceSelect = el('elVoiceSelect'), elApiKeyInput = el('elApiKeyInput'), elKeyStatus = el('elKeyStatus');
+      const connectedAiBadge = el('connectedAiBadge'), apiKeyLabel = el('apiKeyLabel'), aiKeySavedHint = el('aiKeySavedHint');
+      const customAiGroup = el('customAiGroup'), customAiUrl = el('customAiUrl'), customAiModel = el('customAiModel');
+
+      function refreshAiSettingsUI() {
+        const pid = aiProvider.value;
+        const list = getConfiguredAIs();
+        connectedAiBadge.textContent = list.length
+          ? `Connected AIs: ${list.map((p) => AI_LABELS[p] || p).join(', ')} (auto-failover active)`
+          : 'No cloud keys yet — using built-in autonomous tools, Wikipedia, Dictionary, DuckDuckGo, FX & Weather.';
+        const showKey = pid !== 'auto' && pid !== 'autonomous';
+        apiKeyGroup.classList.toggle('hidden', !showKey);
+        customAiGroup.classList.toggle('hidden', pid !== 'custom');
+        apiKeyInput.value = '';
+        if (showKey) {
+          apiKeyLabel.textContent = `${AI_LABELS[pid] || pid} API Key`;
+          const isSaved = hasNative() ? window.AndroidJarvis.isProviderConfigured(pid) : !!(state.aiKeys && state.aiKeys[pid]);
+          aiKeySavedHint.textContent = isSaved ? '(Saved on phone — blank keeps it)' : '(optional)';
+        }
+        if (pid === 'custom') {
+          customAiUrl.value = (hasNative() ? window.AndroidJarvis.getCustomAiUrl() : state.customAiUrl) || '';
+          customAiModel.value = (hasNative() ? window.AndroidJarvis.getCustomAiModel() : state.customAiModel) || '';
+        }
+      }
+
       orbBtn.onclick = () => {
         if (isSpeaking) {
           if (hasNative()) { try { window.AndroidJarvis.stopSpeaking(); } catch {} }
@@ -757,10 +1156,11 @@
         voicePitch.value = String(state.voicePitch); voicePitchVal.textContent = `${state.voicePitch}`;
         userNameInput.value = state.userName; updateInterval.value = String(state.updateIntervalHours);
         customFeedsInput.value = (state.customFeeds || []).join('\n');
-        aiProvider.value = state.provider; apiKeyInput.value = state.apiKey;
-        apiKeyGroup.classList.toggle('hidden', state.provider === 'local'); settingsModal.classList.remove('hidden');
+        aiProvider.value = state.provider || 'auto';
+        refreshAiSettingsUI();
+        settingsModal.classList.remove('hidden');
       };
-      aiProvider.onchange = () => apiKeyGroup.classList.toggle('hidden', aiProvider.value === 'local');
+      aiProvider.onchange = refreshAiSettingsUI;
       voiceRate.oninput = () => voiceRateVal.textContent = `${parseFloat(voiceRate.value).toFixed(2)}x`;
       voicePitch.oninput = () => voicePitchVal.textContent = `${parseFloat(voicePitch.value).toFixed(2)}`;
       closeSettingsBtn.onclick = () => settingsModal.classList.add('hidden');
@@ -769,11 +1169,24 @@
         state.elVoiceId = elVoiceSelect.value;
         if (hasNative() && elApiKeyInput.value.trim()) {
           window.AndroidJarvis.setElevenLabsConfig(elApiKeyInput.value.trim(), elVoiceSelect.value);
+        } else if (hasNative()) {
+          window.AndroidJarvis.setElevenLabsVoiceId(elVoiceSelect.value);
+        }
+        const pid = aiProvider.value;
+        state.provider = pid;
+        if (pid === 'custom') {
+          state.customAiUrl = customAiUrl.value.trim();
+          state.customAiModel = customAiModel.value.trim();
+          if (hasNative()) window.AndroidJarvis.setCustomAiEndpoint(state.customAiUrl, state.customAiModel, apiKeyInput.value.trim());
+          else if (apiKeyInput.value.trim()) { state.aiKeys = state.aiKeys || {}; state.aiKeys.custom = apiKeyInput.value.trim(); }
+        } else if (pid !== 'auto' && pid !== 'autonomous' && apiKeyInput.value.trim()) {
+          if (hasNative()) window.AndroidJarvis.setProviderKey(pid, apiKeyInput.value.trim());
+          else { state.aiKeys = state.aiKeys || {}; state.aiKeys[pid] = apiKeyInput.value.trim(); }
         }
         state.userName = userNameInput.value.trim() || 'sir'; state.updateIntervalHours = +updateInterval.value;
         state.customFeeds = customFeedsInput.value.split('\n').map((s) => s.trim()).filter(Boolean);
-        state.provider = aiProvider.value; state.apiKey = apiKeyInput.value.trim();
-        saveState(); updateSyncStrip(); settingsModal.classList.add('hidden'); speak(`Deep voice configuration updated, ${state.userName}.`);
+        saveState(); updateSyncStrip(); settingsModal.classList.add('hidden');
+        speak(`Systems updated, ${state.userName}. Operating in ${activeBrainLabel()} mode.`);
       };
       clearChatBtn.onclick = () => { state.messages = []; saveState(); chatStream.innerHTML = ''; settingsModal.classList.add('hidden'); };
 

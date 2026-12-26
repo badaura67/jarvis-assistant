@@ -127,6 +127,29 @@ class TaskPlanner:
         if re.match(r"^[0-9+\-*/×÷^().%\s]+$", text) and re.search(r"[+\-*/×÷^]", text):
             return "math", {"expression": text}, "Evaluate arithmetic safely"
 
+        pct_match = re.search(r"(\d+(?:\.\d+)?)\s*%\s*of\s*(\d+(?:\.\d+)?)", lower)
+        if pct_match:
+            a, b = pct_match.group(1), pct_match.group(2)
+            return "math", {"expression": f"({a} / 100) * {b}"}, f"Calculate {a}% of {b}"
+
+        fx_match = re.search(r"(?:convert\s+)?(\d+(?:\.\d+)?)\s*([a-zA-Z]{3})\s+(?:to|in|into)\s+([a-zA-Z]{3})\b", text, re.I)
+        if fx_match and fx_match.group(2).upper() in {"USD", "INR", "EUR", "GBP", "AED", "JPY", "AUD", "CAD", "SGD", "CNY", "SAR"}:
+            return "currency", {"amount": float(fx_match.group(1)), "from_cur": fx_match.group(2).upper(), "to_cur": fx_match.group(3).upper()}, f"Convert {fx_match.group(1)} {fx_match.group(2).upper()} to {fx_match.group(3).upper()}"
+
+        unit_match = re.search(r"(?:convert\s+)?(-?\d+(?:\.\d+)?)\s*(km|kilometers?|kilometres?|mi|miles?|m|meters?|metres?|cm|ft|feet|foot|in|inch|inches|kg|kilograms?|g|grams?|lb|pounds?|oz|ounces?|c|celsius|f|fahrenheit|k|kelvin|kb|mb|gb|tb|hr|hours?|min|minutes?|sec|seconds?)\s+(?:to|in|into)\s+([a-zA-Z]+)", lower)
+        if unit_match:
+            return "units", {"value": float(unit_match.group(1)), "from_unit": unit_match.group(2), "to_unit": unit_match.group(3)}, f"Convert {unit_match.group(1)} {unit_match.group(2)} to {unit_match.group(3)}"
+
+        dict_match = re.match(r"^(?:define|meaning of|definition of|what does)\s+([a-zA-Z\-]+)(?:\s+mean)?\??$", text, re.I)
+        if dict_match:
+            return "dictionary", {"word": dict_match.group(1).strip()}, f"Look up meaning of {dict_match.group(1)}"
+
+        if re.search(r"\b(flip a coin|toss a coin|coin flip|roll a die|roll a dice|dice roll)\b", lower):
+            return "random", {"kind": lower}, "Run random utility"
+
+        if re.match(r"^(?:write|draft|compose|create|make)\s+(?:an?\s+|me\s+a\s+)?(?:email|mail|message|letter|checklist|to-do|todo|study plan|workout|schedule|plan|routine)\b", lower):
+            return "draft", {"task_text": text}, "Draft structured document locally"
+
         if text == "weather_brief":
             return "weather", {"city": "Delhi"}, "Fetch current weather"
         weather_match = re.search(r"weather(?:\s+(?:in|for|at))?\s+([a-zA-Z\s,]+)\??$", text, re.I)
@@ -155,7 +178,7 @@ class TaskPlanner:
         if re.search(r"\b(prefer|call me|address me as)\b", lower):
             return "preference", {"text": text}, "Update owner preference"
 
-        return "chat", {"prompt": text}, "Conversational reasoning"
+        return "chat", {"prompt": text}, "Autonomous reasoning & multi-source resolution"
 
     def list_plans(self, limit: int = 20) -> list[dict[str, Any]]:
         with self._lock:

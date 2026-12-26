@@ -309,7 +309,8 @@
       el('globalStatus').textContent = `Operational · ${st.config.llm_provider.toUpperCase()} Core`;
       el('mSecurity').textContent = st.audit_integrity.ok ? 'Verified' : 'TAMPERED';
       el('mSecurity').className = `v ${st.audit_integrity.ok ? 'ok' : 'danger'}`;
-      el('mProvider').textContent = st.config.llm_provider === 'local' ? 'Local Core' : st.config.llm_provider.toUpperCase();
+      const activeAi = st.active_ai || st.config.llm_provider || 'autonomous_local';
+      el('mProvider').textContent = activeAi === 'autonomous_local' ? 'Auto Local' : activeAi.toUpperCase();
       el('mNetwork').textContent = st.network.isolated ? 'Isolated' : 'Guarded';
       el('mNetwork').className = `v ${st.network.isolated ? 'danger' : 'ok'}`;
       el('mMemory').textContent = `${st.memory.total} items`;

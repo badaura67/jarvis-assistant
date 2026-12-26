@@ -62,11 +62,27 @@ class JarvisConfig:
     session_secret: str = ""
     session_ttl_seconds: int = 28800
 
-    llm_provider: str = "local"
-    gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.0-flash"
+    llm_provider: str = "auto"
+    deepseek_api_key: str = ""
+    deepseek_model: str = "deepseek-flash"
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
+    anthropic_api_key: str = ""
+    anthropic_model: str = "claude-sonnet-5-5"
+    anthropic_version: str = "2026-10-21"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.0-flash"
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
+    openrouter_api_key: str = ""
+    openrouter_model: str = "openrouter/free"
+    mistral_api_key: str = ""
+    mistral_model: str = "mistral-small-latest"
+    ollama_base_url: str = ""
+    ollama_model: str = "llama3.2"
+    custom_llm_base_url: str = ""
+    custom_llm_api_key: str = ""
+    custom_llm_model: str = ""
 
     # ElevenLabs Deep Male Voice (backend-only — NEVER exposed to frontend!)
     elevenlabs_api_key: str = ""
@@ -102,10 +118,26 @@ class JarvisConfig:
         self.session_ttl_seconds = int(os.environ.get("JARVIS_SESSION_TTL_SECONDS", str(self.session_ttl_seconds)))
 
         self.llm_provider = os.environ.get("JARVIS_LLM_PROVIDER", self.llm_provider).strip().lower()
-        self.gemini_api_key = os.environ.get("GEMINI_API_KEY", self.gemini_api_key)
-        self.gemini_model = os.environ.get("GEMINI_MODEL", self.gemini_model)
+        self.deepseek_api_key = os.environ.get("DEEPSEEK_API_KEY", self.deepseek_api_key)
+        self.deepseek_model = os.environ.get("DEEPSEEK_MODEL", self.deepseek_model)
         self.openai_api_key = os.environ.get("OPENAI_API_KEY", self.openai_api_key)
         self.openai_model = os.environ.get("OPENAI_MODEL", self.openai_model)
+        self.anthropic_api_key = os.environ.get("ANTHROPIC_API_KEY", self.anthropic_api_key)
+        self.anthropic_model = os.environ.get("ANTHROPIC_MODEL", self.anthropic_model)
+        self.anthropic_version = os.environ.get("ANTHROPIC_VERSION", self.anthropic_version)
+        self.gemini_api_key = os.environ.get("GEMINI_API_KEY", self.gemini_api_key)
+        self.gemini_model = os.environ.get("GEMINI_MODEL", self.gemini_model)
+        self.groq_api_key = os.environ.get("GROQ_API_KEY", self.groq_api_key)
+        self.groq_model = os.environ.get("GROQ_MODEL", self.groq_model)
+        self.openrouter_api_key = os.environ.get("OPENROUTER_API_KEY", self.openrouter_api_key)
+        self.openrouter_model = os.environ.get("OPENROUTER_MODEL", self.openrouter_model)
+        self.mistral_api_key = os.environ.get("MISTRAL_API_KEY", self.mistral_api_key)
+        self.mistral_model = os.environ.get("MISTRAL_MODEL", self.mistral_model)
+        self.ollama_base_url = os.environ.get("OLLAMA_BASE_URL", self.ollama_base_url)
+        self.ollama_model = os.environ.get("OLLAMA_MODEL", self.ollama_model)
+        self.custom_llm_base_url = os.environ.get("CUSTOM_LLM_BASE_URL", self.custom_llm_base_url)
+        self.custom_llm_api_key = os.environ.get("CUSTOM_LLM_API_KEY", self.custom_llm_api_key)
+        self.custom_llm_model = os.environ.get("CUSTOM_LLM_MODEL", self.custom_llm_model)
 
         self.elevenlabs_api_key = os.environ.get("ELEVENLABS_API_KEY", self.elevenlabs_api_key)
         self.elevenlabs_voice_id = os.environ.get("ELEVENLABS_VOICE_ID", self.elevenlabs_voice_id)
@@ -132,8 +164,23 @@ class JarvisConfig:
         return {
             "owner_name": self.owner_name,
             "llm_provider": self.llm_provider,
+            "ai_providers": {
+                "deepseek": bool(self.deepseek_api_key),
+                "openai": bool(self.openai_api_key),
+                "claude": bool(self.anthropic_api_key),
+                "gemini": bool(self.gemini_api_key),
+                "groq": bool(self.groq_api_key),
+                "openrouter": bool(self.openrouter_api_key),
+                "mistral": bool(self.mistral_api_key),
+                "ollama": bool(self.ollama_base_url),
+                "custom": bool(self.custom_llm_base_url),
+            },
             "gemini_configured": bool(self.gemini_api_key),
             "openai_configured": bool(self.openai_api_key),
+            "deepseek_configured": bool(self.deepseek_api_key),
+            "claude_configured": bool(self.anthropic_api_key),
+            "groq_configured": bool(self.groq_api_key),
+            "openrouter_configured": bool(self.openrouter_api_key),
             "elevenlabs_configured": bool(self.elevenlabs_api_key),
             "elevenlabs_voice_id": self.elevenlabs_voice_id,
             "allow_network": self.allow_network,

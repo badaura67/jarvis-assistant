@@ -31,14 +31,19 @@ import android.widget.Toast;
 
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.InetAddress;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.Locale;
 import java.util.Set;
 
@@ -99,7 +104,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 if ("file".equals(scheme)) {
                     return false;
                 }
-                if ("https".equals(scheme) || "http".equals(scheme) || "tel".equals(scheme)) {
+                if ("https".equals(scheme) || "http".equals(scheme) || "tel".equals(scheme)
+                        || "sms".equals(scheme) || "mailto".equals(scheme) || "geo".equals(scheme)) {
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, uri));
                     } catch (Exception ignored) {
@@ -551,5 +557,264 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 return -1;
             }
         }
+
+        // --- Multi-AI Secure Key Vault & Native HTTPS Bridge (Zero CORS Errors!) ---
+        @JavascriptInterface
+        public void setProviderKey(String providerId, String apiKey) {
+            if (prefs == null || providerId == null) return;
+            String pid = providerId.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "");
+            if (pid.isEmpty()) return;
+            prefs.edit().putString("ai_key_" + pid, apiKey == null ? "" : apiKey.trim()).apply();
+        }
+
+        @JavascriptInterface
+        public boolean isProviderConfigured(String providerId) {
+            if (prefs == null || providerId == null) return false;
+            String pid = providerId.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "");
+            if ("custom".equals(pid)) {
+                return !prefs.getString("ai_custom_url", "").trim().isEmpty();
+            }
+            return !prefs.getString("ai_key_" + pid, "").trim().isEmpty();
+        }
+
+        @JavascriptInterface
+        public void setCustomAiEndpoint(String baseUrl, String model, String apiKey) {
+            if (prefs == null) return;
+            SharedPreferences.Editor ed = prefs.edit()
+                .putString("ai_custom_url", baseUrl == null ? "" : baseUrl.trim())
+                .putString("ai_custom_model", model == null ? "" : model.trim());
+            if (apiKey != null && !apiKey.trim().isEmpty()) {
+                ed.putString("ai_key_custom", apiKey.trim());
+            }
+            ed.apply();
+        }
+
+        @JavascriptInterface
+        public String getCustomAiUrl() {
+            return prefs != null ? prefs.getString("ai_custom_url", "") : "";
+        }
+
+        @JavascriptInterface
+        public String getCustomAiModel() {
+            return prefs != null ? prefs.getString("ai_custom_model", "") : "";
+        }
+
+        @JavascriptInterface
+        public String getConfiguredProvidersJson() {
+            String[] all = {"deepseek", "openai", "claude", "gemini", "groq", "openrouter", "mistral", "custom"};
+            StringBuilder sb = new StringBuilder("[");
+            boolean first = true;
+            for (String p : all) {
+                if (isProviderConfigured(p)) {
+                    if (!first) sb.append(",");
+                    sb.append("\"").append(p).append("\"");
+                    first = false;
+                }
+            }
+            sb.append("]");
+            return sb.toString();
+        }
+
+        @JavascriptInterface
+        public void openSafeUrl(String rawUrl) {
+            if (rawUrl == null) return;
+            mainHandler.post(() -> {
+                try {
+                    Uri uri = Uri.parse(rawUrl.trim());
+                    String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+                    if ("https".equals(scheme) || "http".equals(scheme) || "tel".equals(scheme)
+                            || "sms".equals(scheme) || "mailto".equals(scheme) || "geo".equals(scheme)) {
+                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                    }
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void nativeGetAsync(String reqId, String urlStr) {
+            new Thread(() -> doSafeHttp(reqId, "GET", urlStr, null, null, null)).start();
+        }
+
+        @JavascriptInterface
+        public void callAiAsync(String reqId, String providerId, String systemPrompt, String userPrompt) {
+            new Thread(() -> {
+                try {
+                    String pid = providerId == null ? "" : providerId.toLowerCase(Locale.ROOT).trim();
+                    String key = prefs != null ? prefs.getString("ai_key_" + pid, "").trim() : "";
+
+                    if ("gemini".equals(pid)) {
+                        if (key.isEmpty()) { emitHttp(reqId, false, 401, "Gemini key not set"); return; }
+                        JSONObject sys = new JSONObject().put("parts", new org.json.JSONArray().put(new JSONObject().put("text", systemPrompt)));
+                        JSONObject user = new JSONObject().put("role", "user").put("parts", new org.json.JSONArray().put(new JSONObject().put("text", userPrompt)));
+                        JSONObject body = new JSONObject().put("systemInstruction", sys).put("contents", new org.json.JSONArray().put(user));
+                        JSONObject hdrs = new JSONObject().put("x-goog-api-key", key);
+                        doSafeHttp(reqId, "POST", "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent", hdrs, body.toString(), "gemini");
+                        return;
+                    }
+                    if ("claude".equals(pid)) {
+                        if (key.isEmpty()) { emitHttp(reqId, false, 401, "Claude key not set"); return; }
+                        JSONObject user = new JSONObject().put("role", "user").put("content", userPrompt);
+                        JSONObject body = new JSONObject()
+                            .put("model", "claude-sonnet-5-5")
+                            .put("max_tokens", 360)
+                            .put("system", systemPrompt)
+                            .put("messages", new org.json.JSONArray().put(user));
+                        JSONObject hdrs = new JSONObject()
+                            .put("x-api-key", key)
+                            .put("anthropic-version", "2026-10-21");
+                        doSafeHttp(reqId, "POST", "https://api.anthropic.com/v1/messages", hdrs, body.toString(), "claude");
+                        return;
+                    }
+
+                    // OpenAI-compatible providers: DeepSeek, OpenAI, Groq, OpenRouter, Mistral, Custom
+                    String url;
+                    String model;
+                    JSONObject hdrs = new JSONObject();
+                    if ("deepseek".equals(pid)) {
+                        url = "https://api.deepseek.com/chat/completions";
+                        model = "deepseek-flash";
+                    } else if ("openai".equals(pid)) {
+                        url = "https://api.openai.com/v1/chat/completions";
+                        model = "gpt-4o-mini";
+                    } else if ("groq".equals(pid)) {
+                        url = "https://api.groq.com/openai/v1/chat/completions";
+                        model = "openai/gpt-oss-120b";
+                    } else if ("openrouter".equals(pid)) {
+                        url = "https://openrouter.ai/api/v1/chat/completions";
+                        model = "openrouter/free";
+                        hdrs.put("HTTP-Referer", "https://github.com/badaura67/jarvis-assistant");
+                        hdrs.put("X-Title", "JARVIS");
+                    } else if ("mistral".equals(pid)) {
+                        url = "https://api.mistral.ai/v1/chat/completions";
+                        model = "mistral-small-latest";
+                    } else if ("custom".equals(pid)) {
+                        String base = prefs != null ? prefs.getString("ai_custom_url", "").trim() : "";
+                        if (base.isEmpty()) { emitHttp(reqId, false, 400, "Custom AI URL not set"); return; }
+                        while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+                        url = base.endsWith("/chat/completions") ? base : base + "/chat/completions";
+                        String cm = prefs != null ? prefs.getString("ai_custom_model", "").trim() : "";
+                        model = cm.isEmpty() ? "gpt-4o-mini" : cm;
+                    } else {
+                        emitHttp(reqId, false, 400, "Unknown provider: " + pid);
+                        return;
+                    }
+                    if (!"custom".equals(pid) && key.isEmpty()) {
+                        emitHttp(reqId, false, 401, pid + " key not set");
+                        return;
+                    }
+                    if (!key.isEmpty()) hdrs.put("Authorization", "Bearer " + key);
+                    org.json.JSONArray msgs = new org.json.JSONArray()
+                        .put(new JSONObject().put("role", "system").put("content", systemPrompt))
+                        .put(new JSONObject().put("role", "user").put("content", userPrompt));
+                    JSONObject body = new JSONObject().put("model", model).put("messages", msgs).put("max_tokens", 360);
+                    doSafeHttp(reqId, "POST", url, hdrs, body.toString(), "openai_compat");
+                } catch (Exception e) {
+                    emitHttp(reqId, false, 0, e.getMessage() == null ? "AI error" : e.getMessage());
+                }
+            }).start();
+        }
+    }
+
+    private static boolean isForbiddenHost(String host) {
+        if (host == null || host.isEmpty()) return true;
+        String h = host.toLowerCase(Locale.ROOT);
+        if ("localhost".equals(h) || h.endsWith(".local")) return true;
+        try {
+            InetAddress[] addrs = InetAddress.getAllByName(h);
+            for (InetAddress a : addrs) {
+                if (a.isAnyLocalAddress() || a.isLoopbackAddress() || a.isLinkLocalAddress()
+                        || a.isSiteLocalAddress() || a.isMulticastAddress()) {
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    private void doSafeHttp(String reqId, String method, String urlStr, JSONObject extraHeaders, String bodyStr, String parseMode) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlStr);
+            if (!"https".equalsIgnoreCase(url.getProtocol())) {
+                emitHttp(reqId, false, 403, "Only HTTPS endpoints allowed");
+                return;
+            }
+            if (isForbiddenHost(url.getHost())) {
+                emitHttp(reqId, false, 403, "Blocked private/local host");
+                return;
+            }
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod(method);
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(20000);
+            conn.setRequestProperty("User-Agent", "JARVIS-Android/2.2");
+            conn.setRequestProperty("Accept", "application/json");
+            if (extraHeaders != null) {
+                Iterator<String> keys = extraHeaders.keys();
+                while (keys.hasNext()) {
+                    String k = keys.next();
+                    conn.setRequestProperty(k, extraHeaders.optString(k, ""));
+                }
+            }
+            if (bodyStr != null) {
+                conn.setDoOutput(true);
+                conn.setRequestProperty("Content-Type", "application/json");
+                byte[] out = bodyStr.getBytes(StandardCharsets.UTF_8);
+                try (OutputStream os = conn.getOutputStream()) {
+                    os.write(out);
+                }
+            }
+            int code = conn.getResponseCode();
+            InputStream is = code >= 200 && code < 400 ? conn.getInputStream() : conn.getErrorStream();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            if (is != null) {
+                byte[] buf = new byte[4096];
+                int n;
+                int total = 0;
+                while ((n = is.read(buf)) != -1 && total < 524288) {
+                    bos.write(buf, 0, n);
+                    total += n;
+                }
+                is.close();
+            }
+            String respText = bos.toString("UTF-8");
+            if (code >= 200 && code < 300) {
+                if ("openai_compat".equals(parseMode)) {
+                    JSONObject j = new JSONObject(respText);
+                    String text = j.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim();
+                    emitHttp(reqId, true, code, text);
+                } else if ("claude".equals(parseMode)) {
+                    JSONObject j = new JSONObject(respText);
+                    org.json.JSONArray arr = j.getJSONArray("content");
+                    StringBuilder out = new StringBuilder();
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject part = arr.getJSONObject(i);
+                        if ("text".equals(part.optString("type"))) out.append(part.optString("text"));
+                    }
+                    emitHttp(reqId, true, code, out.toString().trim());
+                } else if ("gemini".equals(parseMode)) {
+                    JSONObject j = new JSONObject(respText);
+                    String text = j.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
+                        .getJSONArray("parts").getJSONObject(0).getString("text").trim();
+                    emitHttp(reqId, true, code, text);
+                } else {
+                    emitHttp(reqId, true, code, respText);
+                }
+            } else {
+                emitHttp(reqId, false, code, respText.length() > 180 ? respText.substring(0, 180) : respText);
+            }
+        } catch (Exception e) {
+            emitHttp(reqId, false, 0, e.getMessage() == null ? "Network error" : e.getMessage());
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private void emitHttp(String reqId, boolean ok, int statusCode, String payload) {
+        String safeId = JSONObject.quote(reqId == null ? "" : reqId);
+        String safeBody = JSONObject.quote(payload == null ? "" : payload);
+        emitJs("window.__jarvisHttpDone && window.__jarvisHttpDone(" + safeId + "," + ok + "," + statusCode + "," + safeBody + ")");
     }
 }
