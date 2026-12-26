@@ -584,6 +584,297 @@
     textarea { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-family: ui-monospace, monospace; font-size: 11px; }
     .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .count-pill { position: absolute; top: -4px; right: -4px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 999px; background: #0ea5e9; color: #fff; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+    /* ── NEXT LEVEL UPGRADES HUB ──────────────────────────────────────── */
+    .upgrades-card {
+      width: min(98vw, 960px);
+      max-height: 94dvh;
+      background: radial-gradient(circle at 50% 28%, rgba(14, 116, 144, 0.28), rgba(2, 6, 23, 0.97) 68%);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 0 40px rgba(14, 165, 233, 0.25), inset 0 0 28px rgba(14, 165, 233, 0.08);
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .upgrades-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+      background: linear-gradient(90deg, rgba(2, 132, 199, 0.16), rgba(2, 6, 23, 0.6), rgba(2, 132, 199, 0.16));
+      flex-shrink: 0;
+    }
+    .upgrades-title-wrap { text-align: center; flex: 1; }
+    .upgrades-title {
+      font-size: clamp(14px, 3.2vw, 20px);
+      font-weight: 900;
+      letter-spacing: 0.22em;
+      color: #e0f2fe;
+      text-shadow: 0 0 14px rgba(56, 189, 248, 0.85);
+    }
+    .upgrades-sub {
+      font-size: 9px;
+      letter-spacing: 0.28em;
+      color: #7dd3fc;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+    .upgrades-scroll {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .upgrades-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+    }
+    @media (min-width: 720px) {
+      .upgrades-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    .up-card {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 10px 10px;
+      border-radius: 12px;
+      background: linear-gradient(145deg, rgba(8, 25, 52, 0.9), rgba(2, 10, 26, 0.92));
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.08);
+      color: #e2e8f0;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .up-card:hover, .up-card:active {
+      transform: translateY(-1px);
+      border-color: #38bdf8;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.32), inset 0 0 14px rgba(56, 189, 248, 0.15);
+    }
+    .up-icon {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      background: radial-gradient(circle, rgba(14, 165, 233, 0.3), rgba(2, 6, 23, 0.9));
+      border: 1px solid rgba(125, 211, 252, 0.45);
+    }
+    .up-meta { min-width: 0; flex: 1; }
+    .up-name {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: #e0f2fe;
+      text-transform: uppercase;
+      line-height: 1.25;
+      padding-right: 16px;
+    }
+    .up-desc {
+      font-size: 9.5px;
+      color: #94a3b8;
+      line-height: 1.3;
+      margin-top: 3px;
+    }
+    .up-star {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      font-size: 12px;
+      color: rgba(148, 163, 184, 0.55);
+      background: none;
+      border: none;
+      padding: 2px 4px;
+      cursor: pointer;
+    }
+    .up-star.fav { color: #facc15; text-shadow: 0 0 8px rgba(250, 204, 21, 0.7); }
+    .more-panel {
+      border-radius: 14px;
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      background: rgba(6, 20, 44, 0.86);
+      padding: 10px 12px;
+    }
+    .more-hdr {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: #facc15;
+      text-transform: uppercase;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+    .more-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    @media (min-width: 640px) {
+      .more-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    .more-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 9px;
+      border-radius: 9px;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      background: rgba(2, 12, 32, 0.8);
+      color: #e0f2fe;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+    }
+    .more-chip .chk { color: #34d399; font-weight: 900; }
+    .more-chip:hover, .more-chip:active { border-color: #38bdf8; background: rgba(14, 116, 144, 0.25); }
+    .upgrades-foot {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+      padding: 9px 10px;
+      border-top: 1px solid rgba(56, 189, 248, 0.25);
+      background: rgba(2, 6, 23, 0.94);
+      flex-shrink: 0;
+    }
+    .uf-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 6px 4px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      background: rgba(8, 25, 52, 0.7);
+      color: #bae6fd;
+      font-size: 9.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .uf-btn .ico { font-size: 15px; line-height: 1; }
+    .uf-btn.mic { border-color: #38bdf8; background: radial-gradient(circle, rgba(14, 165, 233, 0.35), rgba(2, 6, 23, 0.9)); color: #fff; }
+    .uf-btn.exit { border-color: rgba(239, 68, 68, 0.55); background: rgba(69, 10, 10, 0.55); color: #fca5a5; }
+    .tool-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .tool-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+    .tool-kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .tool-kpi {
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      background: rgba(2, 12, 32, 0.78);
+      border-radius: 10px;
+      padding: 9px 10px;
+    }
+    .tool-kpi .lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; color: #7dd3fc; }
+    .tool-kpi .val { font-size: 18px; font-weight: 800; color: #f0f9ff; margin-top: 2px; }
+    .tool-out {
+      margin-top: 8px;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      background: rgba(2, 6, 23, 0.85);
+      color: #e2e8f0;
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .tool-row { display: flex; gap: 6px; align-items: center; }
+    .tool-input, .tool-select, .tool-textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      background: rgba(2, 6, 23, 0.9);
+      color: #f8fafc;
+      font-size: 12px;
+    }
+    .tool-textarea { min-height: 82px; resize: vertical; font-family: inherit; }
+    .tool-chip {
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      background: rgba(8, 25, 52, 0.8);
+      color: #e0f2fe;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+    .tool-chip.on { border-color: #34d399; background: rgba(6, 78, 59, 0.55); color: #a7f3d0; }
+    /* ── VR / AR HOLOGRAPHIC MODE ─────────────────────────────────────── */
+    .vr-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: radial-gradient(circle at center, #082f49 0%, #020617 70%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow: hidden;
+    }
+    .vr-eyes {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+    .vr-eye {
+      flex: 1;
+      height: min(80vh, 420px);
+      border-radius: 26px;
+      border: 1.5px solid rgba(56, 189, 248, 0.55);
+      box-shadow: 0 0 36px rgba(14, 165, 233, 0.3), inset 0 0 34px rgba(14, 165, 233, 0.16);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      padding: 14px;
+      text-align: center;
+      background: radial-gradient(circle, rgba(14, 116, 144, 0.2), rgba(2, 6, 23, 0.92));
+    }
+    .vr-ring {
+      width: 118px;
+      height: 118px;
+      border-radius: 50%;
+      border: 2px dashed rgba(56, 189, 248, 0.8);
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.45);
+      display: grid;
+      place-items: center;
+      animation: spinSlow 9s linear infinite;
+      margin-bottom: 12px;
+    }
+    .vr-ring-core {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: 2px solid #7dd3fc;
+      background: radial-gradient(circle, #38bdf8 0%, rgba(14, 116, 144, 0.35) 58%, transparent 72%);
+      animation: pulseOrb 2.2s ease-in-out infinite;
+    }
+    .vr-controls {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      z-index: 122;
+    }
+    @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes pulseOrb { 0%,100% { transform: scale(0.92); opacity: 0.85; } 50% { transform: scale(1.06); opacity: 1; } }
   </style>
 </head>
 <body>
@@ -640,6 +931,10 @@
         <button id="navHomeBtn" class="nav-item active" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>
           <span>Home</span>
+        </button>
+        <button id="navUpgradesBtn" class="nav-item" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Upgrades</span>
         </button>
         <button id="visionBtn" class="nav-item" type="button">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -746,6 +1041,81 @@
         <button class="dock-circle-btn" id="dockCamBtn" type="button"><span class="ring">📷</span>Camera</button>
       </div>
       <button class="dock-circle-btn danger" id="dockEmgBtn" type="button"><span class="ring">▲</span>Emergency</button>
+    </div>
+
+    <!-- Next-Level Upgrades Hub Modal -->
+    <div id="upgradesModal" class="modal-backdrop hidden">
+      <div class="upgrades-card">
+        <div class="upgrades-head">
+          <div style="font-size:9px;color:#7dd3fc;line-height:1.25;">Smarter. Stronger.<br>More Useful.</div>
+          <div class="upgrades-title-wrap">
+            <div class="upgrades-title">J.A.R.V.I.S.</div>
+            <div class="upgrades-sub">Next Level Upgrades</div>
+          </div>
+          <button id="closeUpgradesBtn" class="btn" type="button" style="padding:5px 10px;font-size:11px;">Close</button>
+        </div>
+
+        <div class="upgrades-scroll">
+          <div id="upgradesFavRow" class="more-panel hidden">
+            <div class="more-hdr">★ Favorites</div>
+            <div id="upgradesFavGrid" class="more-grid"></div>
+          </div>
+
+          <div id="upgradesMainGrid" class="upgrades-grid"></div>
+
+          <div class="more-panel">
+            <div class="more-hdr">★ And Much More...</div>
+            <div id="upgradesMoreGrid" class="more-grid"></div>
+          </div>
+        </div>
+
+        <div class="upgrades-foot">
+          <button id="ufSettingsBtn" class="uf-btn" type="button"><span class="ico">⚙</span>Settings</button>
+          <button id="ufInsightsBtn" class="uf-btn" type="button"><span class="ico">📊</span>Insights</button>
+          <button id="ufMicBtn" class="uf-btn mic" type="button"><span class="ico">🎤</span>Ask JARVIS</button>
+          <button id="ufFavBtn" class="uf-btn" type="button"><span class="ico">★</span>Favorites</button>
+          <button id="ufExitBtn" class="uf-btn exit" type="button"><span class="ico">⏻</span>Exit</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive Upgrade Tool Workspace Modal -->
+    <div id="toolModal" class="modal-backdrop hidden">
+      <div class="modal-card" style="width:min(96vw,560px);max-height:90dvh;">
+        <div class="modal-head">
+          <div>
+            <h2 id="toolModalTitle">Module</h2>
+            <div id="toolModalSub" style="font-size:10px;color:var(--muted);margin-top:2px;"></div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button id="toolBackUpgradesBtn" class="btn" type="button">Hub</button>
+            <button id="closeToolBtn" class="btn" type="button">Close</button>
+          </div>
+        </div>
+        <div id="toolModalBody" class="modal-body" style="gap:10px;overflow-y:auto;"></div>
+      </div>
+    </div>
+
+    <!-- Immersive VR / AR Holographic Mode -->
+    <div id="vrOverlay" class="vr-overlay hidden">
+      <div id="vrEyesWrap" class="vr-eyes">
+        <div class="vr-eye" id="vrEyeLeft">
+          <div class="vr-ring"><div class="vr-ring-core"></div></div>
+          <div style="font-size:14px;font-weight:800;letter-spacing:0.22em;color:#e0f2fe;">J.A.R.V.I.S. VR</div>
+          <div id="vrStatusL" style="font-size:11px;color:#7dd3fc;margin-top:6px;">Say "Hey Jarvis" or tap Speak</div>
+        </div>
+        <div class="vr-eye" id="vrEyeRight">
+          <div class="vr-ring"><div class="vr-ring-core"></div></div>
+          <div style="font-size:14px;font-weight:800;letter-spacing:0.22em;color:#e0f2fe;">J.A.R.V.I.S. VR</div>
+          <div id="vrStatusR" style="font-size:11px;color:#7dd3fc;margin-top:6px;">Say "Hey Jarvis" or tap Speak</div>
+        </div>
+      </div>
+      <div class="vr-controls">
+        <button id="vrToggleStereoBtn" class="btn primary" type="button">Mono / Stereo</button>
+        <button id="vrSpeakBtn" class="btn primary" type="button">🎤 Speak</button>
+        <button id="vrVisionBtn" class="btn" type="button">👁 AR Camera</button>
+        <button id="vrExitBtn" class="btn danger" type="button">Exit VR</button>
+      </div>
     </div>
 
     <!-- Intel Modal -->
@@ -2456,8 +2826,9 @@
       if (el('qaBriefBtn')) el('qaBriefBtn').onclick = () => handleCommand('Give me my daily briefing');
       if (el('qaTimeBtn')) el('qaTimeBtn').onclick = () => handleCommand('What time is it?');
       if (el('qaVisionBtn')) el('qaVisionBtn').onclick = openVisionSafe;
-      if (el('dockToolsBtn')) el('dockToolsBtn').onclick = () => drawerModal.classList.remove('hidden');
-      if (el('landToolsBtn')) el('landToolsBtn').onclick = () => drawerModal.classList.remove('hidden');
+      if (el('dockToolsBtn')) el('dockToolsBtn').onclick = () => openUpgradesHub();
+      if (el('landToolsBtn')) el('landToolsBtn').onclick = () => openUpgradesHub();
+      if (el('navUpgradesBtn')) el('navUpgradesBtn').onclick = () => openUpgradesHub();
       if (el('dockCamBtn')) el('dockCamBtn').onclick = openVisionSafe;
       if (el('landCamBtn')) el('landCamBtn').onclick = openVisionSafe;
       if (el('dockEmgBtn')) el('dockEmgBtn').onclick = emergencyVoiceHalt;
@@ -2517,6 +2888,611 @@
       }
       if (el('weatherWidget')) el('weatherWidget').onclick = loadWeatherWidget;
       loadWeatherWidget();
+
+      // ── NEXT-LEVEL UPGRADES HUB (v2.7.0) ─────────────────────────────
+      const upgradesModal = el('upgradesModal');
+      const toolModal = el('toolModal');
+      const vrOverlay = el('vrOverlay');
+      const UP_FAV_KEY = 'jarvis_up_favs_v1';
+      const UP_TASKS_KEY = 'jarvis_up_tasks_v1';
+      const UP_DIARY_KEY = 'jarvis_up_diary_v1';
+      const UP_HOME_KEY = 'jarvis_up_home_v1';
+      const UP_DEVICES_KEY = 'jarvis_up_devices_v1';
+      const UP_HEALTH_KEY = 'jarvis_up_health_v1';
+
+      const loadJson = (k, def) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? def; } catch { return def; } };
+      const saveJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+      const escHtml = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+      let upFavs = loadJson(UP_FAV_KEY, ['vision', 'briefing', 'code', 'translator']);
+      let showFavsOnly = false;
+      let vrStereo = true;
+
+      const MAIN_MODULES = [
+        { id: 'vision', icon: '👁', name: 'JARVIS Vision+', desc: 'Live camera AI, motion tracking, alerts & zone monitoring.' },
+        { id: 'briefing', icon: '🌍', name: 'Live World Briefing', desc: 'Real-time global news, weather & voice analysis.' },
+        { id: 'code', icon: '💻', name: 'Code Assistant', desc: 'Write, explain, debug & optimize code in any language.' },
+        { id: 'translator', icon: '🌐', name: 'Real-Time Translator', desc: 'Speak or type in any language for instant translation.' },
+        { id: 'planner', icon: '📋', name: 'Smart Planner', desc: 'Plan your day, set reminders, tasks & goals.' },
+        { id: 'media', icon: '🎵', name: 'Media Controller', desc: 'Control music, volume & playback with taps or voice.' },
+        { id: 'android', icon: '📱', name: 'Android Control+', desc: 'Open apps, system settings & interact with your phone.' },
+        { id: 'security', icon: '🛡', name: 'Advanced Security', desc: 'Failsafe status, privacy shields, audit log & lockdown.' },
+        { id: 'analytics', icon: '📊', name: 'Smart Analytics', desc: 'Live device telemetry, activity stats & AI insights.' },
+        { id: 'sync', icon: '🖥', name: 'Multi-Device Sync', desc: 'Pair PC, TV & tablet and export/import JARVIS state.' },
+        { id: 'vr', icon: '🥽', name: 'VR Mode', desc: 'Immersive stereoscopic AR/VR HUD with voice.' },
+        { id: 'game', icon: '🎮', name: 'Game Assist', desc: 'Tactical tips, builds, walkthroughs & strategies.' },
+      ];
+
+      const MORE_MODULES = [
+        { id: 'smarthome', name: 'Smart Home Control' },
+        { id: 'voicenotes', name: 'Voice Notes & Diary' },
+        { id: 'summarize', name: 'Auto Summarization' },
+        { id: 'docreader', name: 'Document Reader' },
+        { id: 'pdf', name: 'PDF Assistant' },
+        { id: 'imageai', name: 'Image Analysis' },
+        { id: 'math', name: 'Math Solver' },
+        { id: 'units', name: 'Unit Converter' },
+        { id: 'fitness', name: 'Fitness & Health Tips' },
+      ];
+
+      const ALL_MODULES = [...MAIN_MODULES, ...MORE_MODULES.map(m => ({ ...m, icon: '✦', desc: '' }))];
+
+      function renderUpgradesHub() {
+        const mainGrid = el('upgradesMainGrid');
+        const moreGrid = el('upgradesMoreGrid');
+        const favRow = el('upgradesFavRow');
+        const favGrid = el('upgradesFavGrid');
+        if (!mainGrid || !moreGrid) return;
+
+        const favItems = ALL_MODULES.filter(m => upFavs.includes(m.id));
+        if (favRow && favGrid) {
+          favRow.classList.toggle('hidden', favItems.length === 0 && !showFavsOnly);
+          favGrid.innerHTML = favItems.length
+            ? favItems.map(m => `<button class="more-chip" type="button" data-open-mod="${m.id}"><span style="color:#facc15;">★</span>${escHtml(m.name)}</button>`).join('')
+            : '<div style="font-size:10px;color:#94a3b8;grid-column:1/-1;text-align:center;">Tap ☆ on any module to pin it here.</div>';
+        }
+
+        mainGrid.innerHTML = MAIN_MODULES.map(m => {
+          const isFav = upFavs.includes(m.id);
+          return `<div class="up-card" role="button" tabindex="0" data-open-mod="${m.id}">
+            <div class="up-icon">${m.icon}</div>
+            <div class="up-meta">
+              <div class="up-name">${escHtml(m.name)}</div>
+              <div class="up-desc">${escHtml(m.desc)}</div>
+            </div>
+            <button class="up-star ${isFav ? 'fav' : ''}" type="button" data-fav-mod="${m.id}" aria-label="Favorite">${isFav ? '★' : '☆'}</button>
+          </div>`;
+        }).join('');
+
+        moreGrid.innerHTML = MORE_MODULES.map(m =>
+          `<button class="more-chip" type="button" data-open-mod="${m.id}"><span class="chk">✔</span>${escHtml(m.name)}</button>`
+        ).join('');
+
+        upgradesModal.querySelectorAll('[data-fav-mod]').forEach(btn => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const id = btn.dataset.favMod;
+            upFavs = upFavs.includes(id) ? upFavs.filter(x => x !== id) : [...upFavs, id];
+            saveJson(UP_FAV_KEY, upFavs);
+            renderUpgradesHub();
+          };
+        });
+        upgradesModal.querySelectorAll('[data-open-mod]').forEach(node => {
+          node.onclick = () => launchModule(node.dataset.openMod);
+        });
+      }
+
+      function openUpgradesHub(focusFavs = false) {
+        showFavsOnly = focusFavs;
+        renderUpgradesHub();
+        upgradesModal.classList.remove('hidden');
+        if (focusFavs && el('upgradesFavRow')) {
+          el('upgradesFavRow').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+
+      function sendPromptToJarvis(prompt) {
+        toolModal.classList.add('hidden');
+        upgradesModal.classList.add('hidden');
+        handleCommand(prompt, { spoken: false });
+      }
+
+      function openTool(title, sub, html, wire) {
+        upgradesModal.classList.add('hidden');
+        el('toolModalTitle').textContent = title;
+        el('toolModalSub').textContent = sub || '';
+        const body = el('toolModalBody');
+        body.innerHTML = html;
+        toolModal.classList.remove('hidden');
+        if (typeof wire === 'function') wire(body);
+      }
+
+      function launchModule(id) {
+        switch (id) {
+          case 'vision':
+            upgradesModal.classList.add('hidden');
+            openVisionSafe();
+            return;
+          case 'briefing':
+            upgradesModal.classList.add('hidden');
+            openIntel('All', 'live');
+            handleCommand('Give me my live world briefing with weather and news highlights');
+            return;
+          case 'vr':
+            upgradesModal.classList.add('hidden');
+            vrOverlay.classList.remove('hidden');
+            if (el('vrEyeRight')) el('vrEyeRight').classList.toggle('hidden', !vrStereo);
+            return;
+          case 'code':
+            openTool('Code Assistant', 'Write, explain, debug & optimize code in any language',
+              `<div class="tool-grid-2">
+                <select id="tCodeLang" class="tool-select"><option>Python</option><option>JavaScript</option><option>Java</option><option>Kotlin</option><option>C++</option><option>HTML/CSS</option><option>SQL</option></select>
+                <select id="tCodeMode" class="tool-select"><option value="Write">Write Code</option><option value="Explain">Explain</option><option value="Debug">Debug &amp; Fix</option><option value="Optimize">Optimize</option></select>
+              </div>
+              <textarea id="tCodeInput" class="tool-textarea" placeholder="Describe what to build or paste your code here..."></textarea>
+              <button id="tCodeRun" class="btn primary" type="button">Ask JARVIS to Execute</button>`,
+              (b) => {
+                b.querySelector('#tCodeRun').onclick = () => {
+                  const lang = b.querySelector('#tCodeLang').value;
+                  const mode = b.querySelector('#tCodeMode').value;
+                  const txt = b.querySelector('#tCodeInput').value.trim();
+                  if (!txt) return;
+                  sendPromptToJarvis(`${mode} ${lang} code: ${txt}`);
+                };
+              });
+            return;
+          case 'translator':
+            openTool('Real-Time Translator', 'Instant multi-language translation with voice',
+              `<div class="tool-grid-2">
+                <select id="tTrFrom" class="tool-select"><option>Auto Detect</option><option>English</option><option>Tamil</option><option>Hindi</option><option>Spanish</option><option>French</option><option>German</option><option>Japanese</option><option>Arabic</option><option>Chinese</option></select>
+                <select id="tTrTo" class="tool-select"><option>Tamil</option><option>English</option><option>Hindi</option><option>Spanish</option><option>French</option><option>German</option><option>Japanese</option><option>Arabic</option><option>Chinese</option></select>
+              </div>
+              <textarea id="tTrInput" class="tool-textarea" placeholder="Type or speak text to translate..."></textarea>
+              <div class="tool-row">
+                <button id="tTrSpeak" class="btn" type="button" style="flex:1;">🎤 Voice Input</button>
+                <button id="tTrRun" class="btn primary" type="button" style="flex:2;">Translate via JARVIS</button>
+              </div>`,
+              (b) => {
+                b.querySelector('#tTrSpeak').onclick = () => {
+                  toolModal.classList.add('hidden');
+                  if (el('orbBtn')) el('orbBtn').click();
+                };
+                b.querySelector('#tTrRun').onclick = () => {
+                  const from = b.querySelector('#tTrFrom').value;
+                  const to = b.querySelector('#tTrTo').value;
+                  const txt = b.querySelector('#tTrInput').value.trim();
+                  if (!txt) return;
+                  sendPromptToJarvis(`Translate from ${from} to ${to} accurately and concisely: "${txt}"`);
+                };
+              });
+            return;
+          case 'planner': {
+            const renderPlanner = (b) => {
+              const tasks = loadJson(UP_TASKS_KEY, []);
+              b.innerHTML = `<div class="tool-row">
+                  <input id="tPlIn" class="tool-input" placeholder="Add task or goal..." />
+                  <select id="tPlPri" class="tool-select" style="width:92px;"><option value="Normal">Normal</option><option value="High">High</option><option value="Low">Low</option></select>
+                  <button id="tPlAdd" class="btn primary" type="button">Add</button>
+                </div>
+                <div id="tPlList" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
+                  ${tasks.length ? tasks.map((t, i) => `<div class="tool-row" style="padding:7px 9px;border:1px solid rgba(56,189,248,0.25);border-radius:9px;background:rgba(2,12,32,0.75);">
+                    <input type="checkbox" data-pl-chk="${i}" ${t.done ? 'checked' : ''} />
+                    <span style="flex:1;font-size:12px;${t.done ? 'text-decoration:line-through;opacity:0.55;' : ''}">${escHtml(t.text)} <small style="color:#7dd3fc;">[${escHtml(t.pri)}]</small></span>
+                    <button class="btn danger" type="button" data-pl-del="${i}" style="padding:3px 7px;font-size:10px;">×</button>
+                  </div>`).join('') : '<div style="font-size:12px;color:#94a3b8;">No tasks yet. Plan your day above.</div>'}
+                </div>
+                <button id="tPlTimer" class="btn" type="button" style="margin-top:8px;">+ Quick 15-min Focus Timer</button>`;
+              b.querySelector('#tPlAdd').onclick = () => {
+                const txt = b.querySelector('#tPlIn').value.trim();
+                if (!txt) return;
+                tasks.unshift({ text: txt, pri: b.querySelector('#tPlPri').value, done: false, ts: Date.now() });
+                saveJson(UP_TASKS_KEY, tasks);
+                renderPlanner(b);
+              };
+              b.querySelectorAll('[data-pl-chk]').forEach(c => c.onchange = () => {
+                tasks[Number(c.dataset.plChk)].done = c.checked;
+                saveJson(UP_TASKS_KEY, tasks);
+                renderPlanner(b);
+              });
+              b.querySelectorAll('[data-pl-del]').forEach(d => d.onclick = () => {
+                tasks.splice(Number(d.dataset.plDel), 1);
+                saveJson(UP_TASKS_KEY, tasks);
+                renderPlanner(b);
+              });
+              b.querySelector('#tPlTimer').onclick = () => { sendPromptToJarvis('Set a timer for 15 minutes'); };
+            };
+            openTool('Smart Planner', 'Daily tasks, priorities & focus timers', '', renderPlanner);
+            return;
+          }
+          case 'media':
+            openTool('Media Controller', 'Control Android playback & volume',
+              `<div class="tool-grid-3">
+                <button class="tool-chip" data-med="prev">⏮ Prev</button>
+                <button class="tool-chip on" data-med="playpause">⏯ Play/Pause</button>
+                <button class="tool-chip" data-med="next">Next ⏭</button>
+                <button class="tool-chip" data-med="vol_down">🔉 Vol −</button>
+                <button class="tool-chip" data-med="mute">🔇 Mute</button>
+                <button class="tool-chip" data-med="vol_up">🔊 Vol +</button>
+              </div>
+              <div id="tMedOut" class="tool-out">Ready. Tap a control above.</div>`,
+              (b) => {
+                b.querySelectorAll('[data-med]').forEach(btn => {
+                  btn.onclick = () => {
+                    const act = btn.dataset.med;
+                    const msg = (hasNative() && window.AndroidJarvis.mediaControl)
+                      ? window.AndroidJarvis.mediaControl(act)
+                      : `Media command queued: ${act} (native Android bridge required)`;
+                    b.querySelector('#tMedOut').textContent = msg;
+                  };
+                });
+              });
+            return;
+          case 'android':
+            openTool('Android Control+', 'Launch apps & system settings safely',
+              `<div style="font-size:10px;color:#7dd3fc;text-transform:uppercase;letter-spacing:0.08em;">System Settings</div>
+              <div class="tool-grid-3">
+                ${[['wifi','Wi-Fi'],['bluetooth','Bluetooth'],['display','Display'],['sound','Sound'],['battery','Battery'],['apps','Apps'],['location','Location'],['storage','Storage'],['main','All Settings']].map(([k,v]) =>
+                  `<button class="tool-chip" data-aset="${k}">${v}</button>`).join('')}
+              </div>
+              <div style="font-size:10px;color:#7dd3fc;text-transform:uppercase;letter-spacing:0.08em;margin-top:6px;">Launch Apps</div>
+              <div class="tool-grid-3">
+                ${['Camera','YouTube','Chrome','Maps','Spotify','WhatsApp','Calculator','Clock','Calendar'].map(a =>
+                  `<button class="tool-chip" data-aapp="${a}">${a}</button>`).join('')}
+              </div>
+              <div class="tool-row" style="margin-top:6px;">
+                <input id="tAppCustom" class="tool-input" placeholder="App name or package..." />
+                <button id="tAppGo" class="btn primary" type="button">Open</button>
+              </div>`,
+              (b) => {
+                b.querySelectorAll('[data-aset]').forEach(btn => btn.onclick = () => {
+                  if (hasNative() && window.AndroidJarvis.openAndroidSettings) window.AndroidJarvis.openAndroidSettings(btn.dataset.aset);
+                });
+                b.querySelectorAll('[data-aapp]').forEach(btn => btn.onclick = () => {
+                  if (hasNative() && window.AndroidJarvis.openAppByQuery) window.AndroidJarvis.openAppByQuery(btn.dataset.aapp);
+                });
+                b.querySelector('#tAppGo').onclick = () => {
+                  const q = b.querySelector('#tAppCustom').value.trim();
+                  if (q && hasNative() && window.AndroidJarvis.openAppByQuery) window.AndroidJarvis.openAppByQuery(q);
+                };
+              });
+            return;
+          case 'security':
+            openTool('Advanced Security', 'Layered protection & emergency failsafe',
+              `<div class="tool-kpi-grid">
+                <div class="tool-kpi"><div class="lbl">Security Core</div><div class="val" style="color:#34d399;">Guarded</div></div>
+                <div class="tool-kpi"><div class="lbl">Camera Privacy</div><div class="val">Indicator ON</div></div>
+                <div class="tool-kpi"><div class="lbl">Key Storage</div><div class="val">Local Only</div></div>
+                <div class="tool-kpi"><div class="lbl">Vision Engine</div><div class="val">On-Device</div></div>
+              </div>
+              <div class="tool-out">• External web/news content is treated as untrusted data.\n• No hidden camera or microphone activation.\n• Prompt injection &amp; secret exposure guards active.\n• Emergency halt immediately stops voice, mic &amp; TTS.</div>
+              <div class="tool-row">
+                <button id="tSecSet" class="btn" type="button" style="flex:1;">Android Security</button>
+                <button id="tSecHalt" class="btn danger" type="button" style="flex:1;">▲ Emergency Halt</button>
+              </div>`,
+              (b) => {
+                b.querySelector('#tSecSet').onclick = () => {
+                  if (hasNative() && window.AndroidJarvis.openAndroidSettings) window.AndroidJarvis.openAndroidSettings('security');
+                };
+                b.querySelector('#tSecHalt').onclick = () => {
+                  toolModal.classList.add('hidden');
+                  emergencyVoiceHalt();
+                };
+              });
+            return;
+          case 'analytics': {
+            let tel = {};
+            try { if (hasNative() && window.AndroidJarvis.getDeviceTelemetryJson) tel = JSON.parse(window.AndroidJarvis.getDeviceTelemetryJson() || '{}'); } catch {}
+            const tasks = loadJson(UP_TASKS_KEY, []);
+            const doneTasks = tasks.filter(t => t.done).length;
+            const diary = loadJson(UP_DIARY_KEY, []);
+            const notesCount = (typeof state !== 'undefined' && Array.isArray(state.notes)) ? state.notes.length : 0;
+            const ramText = tel.ramTotalMb ? `${Math.round(tel.ramAvailMb / 1024 * 10) / 10}/${Math.round(tel.ramTotalMb / 1024 * 10) / 10} GB` : 'N/A';
+            openTool('Smart Analytics & Insights', 'Real device telemetry & JARVIS stats',
+              `<div class="tool-kpi-grid">
+                <div class="tool-kpi"><div class="lbl">Battery</div><div class="val">${tel.battery >= 0 ? tel.battery + '%' : 'N/A'}${tel.charging ? ' ⚡' : ''}</div></div>
+                <div class="tool-kpi"><div class="lbl">Free RAM</div><div class="val">${ramText}</div></div>
+                <div class="tool-kpi"><div class="lbl">Tasks Done</div><div class="val">${doneTasks}/${tasks.length}</div></div>
+                <div class="tool-kpi"><div class="lbl">Notes &amp; Diary</div><div class="val">${notesCount + diary.length}</div></div>
+              </div>
+              <div class="tool-out">Device: ${escHtml(tel.model || 'Web/Android Shell')}\nAndroid: ${escHtml(tel.android || 'N/A')} (SDK ${escHtml(tel.sdk || 'N/A')})\nPinned Favorites: ${upFavs.length}\nMedia Volume: ${tel.mediaVol ?? '—'}/${tel.mediaVolMax ?? '—'}</div>
+              <button id="tAnAsk" class="btn primary" type="button">Get AI Productivity Insight</button>`,
+              (b) => {
+                b.querySelector('#tAnAsk').onclick = () => sendPromptToJarvis(`Give me a brief personal insight: I have completed ${doneTasks} of ${tasks.length} tasks, saved ${notesCount} notes and ${diary.length} diary entries.`);
+              });
+            return;
+          }
+          case 'sync': {
+            const renderSync = (b) => {
+              const devs = loadJson(UP_DEVICES_KEY, [{ name: 'This Phone', type: 'Android', status: 'Online' }]);
+              b.innerHTML = `<div class="tool-row">
+                  <input id="tDvName" class="tool-input" placeholder="Device name (PC, TV, Tablet)..." />
+                  <button id="tDvAdd" class="btn primary" type="button">Pair</button>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  ${devs.map((d, i) => `<div class="tool-row" style="padding:7px 9px;border:1px solid rgba(56,189,248,0.25);border-radius:9px;">
+                    <span style="flex:1;font-size:12px;">🖥 ${escHtml(d.name)} <small style="color:#34d399;">(${escHtml(d.status || 'Paired')})</small></span>
+                    ${i > 0 ? `<button class="btn danger" data-dv-del="${i}" style="padding:3px 7px;font-size:10px;">×</button>` : ''}
+                  </div>`).join('')}
+                </div>
+                <button id="tDvExp" class="btn" type="button">Copy Sync Snapshot JSON</button>
+                <div id="tDvOut" class="tool-out hidden"></div>`;
+              b.querySelector('#tDvAdd').onclick = () => {
+                const nm = b.querySelector('#tDvName').value.trim();
+                if (!nm) return;
+                devs.push({ name: nm, type: 'Companion', status: 'Ready' });
+                saveJson(UP_DEVICES_KEY, devs);
+                renderSync(b);
+              };
+              b.querySelectorAll('[data-dv-del]').forEach(x => x.onclick = () => {
+                devs.splice(Number(x.dataset.dvDel), 1);
+                saveJson(UP_DEVICES_KEY, devs);
+                renderSync(b);
+              });
+              b.querySelector('#tDvExp').onclick = async () => {
+                const snap = JSON.stringify({ tasks: loadJson(UP_TASKS_KEY, []), diary: loadJson(UP_DIARY_KEY, []), favs: upFavs, home: loadJson(UP_HOME_KEY, {}) }, null, 2);
+                const out = b.querySelector('#tDvOut');
+                out.classList.remove('hidden');
+                out.textContent = snap;
+                try { await navigator.clipboard.writeText(snap); } catch {}
+              };
+            };
+            openTool('Multi-Device Sync', 'Manage PC, TV & tablet companions', '', renderSync);
+            return;
+          }
+          case 'game':
+            openTool('Game Assist', 'Tips, builds, guides & live strategies',
+              `<input id="tGmName" class="tool-input" placeholder="Game name (e.g., BGMI, Free Fire, Minecraft, Chess)..." />
+              <textarea id="tGmQ" class="tool-textarea" placeholder="Ask for strategy, loadout, boss guide, or tip..."></textarea>
+              <button id="tGmGo" class="btn primary" type="button">Get Tactical Strategy</button>`,
+              (b) => {
+                b.querySelector('#tGmGo').onclick = () => {
+                  const g = b.querySelector('#tGmName').value.trim() || 'the game';
+                  const q = b.querySelector('#tGmQ').value.trim();
+                  if (!q) return;
+                  sendPromptToJarvis(`As my gaming co-pilot for ${g}, give concise winning strategy and tips for: ${q}`);
+                };
+              });
+            return;
+          case 'smarthome': {
+            const renderHome = (b) => {
+              const hs = loadJson(UP_HOME_KEY, { Lights: false, Fan: false, AC: false, TV: false, 'Night Mode': false, 'Security Arm': true });
+              b.innerHTML = `<div class="tool-grid-2">
+                ${Object.keys(hs).map(k => `<button class="tool-chip ${hs[k] ? 'on' : ''}" data-hk="${escHtml(k)}">${escHtml(k)}: ${hs[k] ? 'ON' : 'OFF'}</button>`).join('')}
+              </div>
+              <div class="tool-out">Local smart-home state controller. Connect your Home Assistant / IoT webhook in backend config to trigger physical devices.</div>`;
+              b.querySelectorAll('[data-hk]').forEach(btn => btn.onclick = () => {
+                const k = btn.dataset.hk;
+                hs[k] = !hs[k];
+                saveJson(UP_HOME_KEY, hs);
+                renderHome(b);
+              });
+            };
+            openTool('Smart Home Control', 'Toggle scenes & room devices', '', renderHome);
+            return;
+          }
+          case 'voicenotes': {
+            const renderDiary = (b) => {
+              const list = loadJson(UP_DIARY_KEY, []);
+              b.innerHTML = `<textarea id="tDrIn" class="tool-textarea" placeholder="Write a diary entry or note..."></textarea>
+                <div class="tool-row">
+                  <button id="tDrSave" class="btn primary" type="button" style="flex:1;">Save Entry</button>
+                  <button id="tDrVoice" class="btn" type="button">🎤 Speak</button>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
+                  ${list.length ? list.map((e, i) => `<div style="padding:8px;border:1px solid rgba(56,189,248,0.24);border-radius:9px;background:rgba(2,12,32,0.75);">
+                    <div style="font-size:9px;color:#7dd3fc;">${escHtml(new Date(e.ts).toLocaleString())}</div>
+                    <div style="font-size:12px;margin:3px 0;">${escHtml(e.text)}</div>
+                    <div class="tool-row"><button class="btn" data-dr-read="${i}" style="padding:2px 8px;font-size:10px;">Read Aloud</button><button class="btn danger" data-dr-del="${i}" style="padding:2px 8px;font-size:10px;">Delete</button></div>
+                  </div>`).join('') : '<div style="font-size:12px;color:#94a3b8;">No diary entries yet.</div>'}
+                </div>`;
+              b.querySelector('#tDrSave').onclick = () => {
+                const txt = b.querySelector('#tDrIn').value.trim();
+                if (!txt) return;
+                list.unshift({ text: txt, ts: Date.now() });
+                saveJson(UP_DIARY_KEY, list);
+                renderDiary(b);
+              };
+              b.querySelector('#tDrVoice').onclick = () => { toolModal.classList.add('hidden'); if (el('orbBtn')) el('orbBtn').click(); };
+              b.querySelectorAll('[data-dr-read]').forEach(x => x.onclick = () => speak(list[Number(x.dataset.drRead)].text));
+              b.querySelectorAll('[data-dr-del]').forEach(x => x.onclick = () => { list.splice(Number(x.dataset.drDel), 1); saveJson(UP_DIARY_KEY, list); renderDiary(b); });
+            };
+            openTool('Voice Notes & Diary', 'Timestamped personal journal with TTS', '', renderDiary);
+            return;
+          }
+          case 'summarize':
+            openTool('Auto Summarization', 'Condense articles, notes & long text',
+              `<textarea id="tSumIn" class="tool-textarea" style="min-height:110px;" placeholder="Paste long text to summarize..."></textarea>
+              <button id="tSumGo" class="btn primary" type="button">Summarize Now</button>
+              <div id="tSumOut" class="tool-out hidden"></div>`,
+              (b) => {
+                b.querySelector('#tSumGo').onclick = () => {
+                  const txt = b.querySelector('#tSumIn').value.trim();
+                  if (!txt) return;
+                  const sents = txt.split(/(?<=[.!?])\s+/).filter(Boolean);
+                  const quick = sents.slice(0, Math.min(3, sents.length)).join(' ');
+                  const out = b.querySelector('#tSumOut');
+                  out.classList.remove('hidden');
+                  out.textContent = `Quick Extractive Summary:\n${quick}`;
+                  sendPromptToJarvis(`Summarize this concisely in bullet points:\n${txt.slice(0, 2800)}`);
+                };
+              });
+            return;
+          case 'docreader':
+            openTool('Document Reader', 'Open .txt, .md, .csv or .json files',
+              `<input id="tDocFile" type="file" accept=".txt,.md,.csv,.json,text/*" class="tool-input" />
+              <div id="tDocOut" class="tool-out">Choose a text document from your device.</div>
+              <div class="tool-row">
+                <button id="tDocRead" class="btn" type="button" style="flex:1;">Read Aloud</button>
+                <button id="tDocAsk" class="btn primary" type="button" style="flex:1;">Analyze with AI</button>
+              </div>`,
+              (b) => {
+                let docText = '';
+                b.querySelector('#tDocFile').onchange = (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  const r = new FileReader();
+                  r.onload = () => { docText = String(r.result || ''); b.querySelector('#tDocOut').textContent = docText.slice(0, 4000); };
+                  r.readAsText(f);
+                };
+                b.querySelector('#tDocRead').onclick = () => { if (docText) speak(docText.slice(0, 500)); };
+                b.querySelector('#tDocAsk').onclick = () => { if (docText) sendPromptToJarvis(`Summarize and highlight key points from this document:\n${docText.slice(0, 2600)}`); };
+              });
+            return;
+          case 'pdf':
+            openTool('PDF Assistant', 'Inspect PDF metadata & summarize pasted text',
+              `<input id="tPdfFile" type="file" accept=".pdf,application/pdf" class="tool-input" />
+              <div id="tPdfMeta" class="tool-out">Select a PDF file or paste excerpts below.</div>
+              <textarea id="tPdfText" class="tool-textarea" placeholder="Paste text from PDF to explain or summarize..."></textarea>
+              <button id="tPdfAsk" class="btn primary" type="button">Ask JARVIS About PDF</button>`,
+              (b) => {
+                b.querySelector('#tPdfFile').onchange = (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  b.querySelector('#tPdfMeta').textContent = `Loaded: ${f.name}\nSize: ${(f.size / 1024).toFixed(1)} KB\nType: ${f.type || 'application/pdf'}\n\nPaste any section below for instant AI explanation.`;
+                };
+                b.querySelector('#tPdfAsk').onclick = () => {
+                  const t = b.querySelector('#tPdfText').value.trim();
+                  if (!t) return;
+                  sendPromptToJarvis(`Explain and summarize this PDF excerpt clearly:\n${t.slice(0, 2600)}`);
+                };
+              });
+            return;
+          case 'imageai':
+            openTool('Image Analysis', 'Inspect a photo or switch to live Vision+',
+              `<input id="tImgFile" type="file" accept="image/*" class="tool-input" />
+              <img id="tImgPrev" style="max-height:180px;width:100%;object-fit:contain;border-radius:10px;display:none;border:1px solid rgba(56,189,248,0.35);" alt="preview" />
+              <div id="tImgInfo" class="tool-out">Choose an image from your gallery, or launch live camera Vision+.</div>
+              <button id="tImgLive" class="btn primary" type="button">👁 Open Live Vision+ Camera</button>`,
+              (b) => {
+                b.querySelector('#tImgFile').onchange = (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  const url = URL.createObjectURL(f);
+                  const img = b.querySelector('#tImgPrev');
+                  img.src = url; img.style.display = 'block';
+                  img.onload = () => { b.querySelector('#tImgInfo').textContent = `Image: ${f.name}\nResolution: ${img.naturalWidth} × ${img.naturalHeight}px\nSize: ${(f.size / 1024).toFixed(1)} KB`; };
+                };
+                b.querySelector('#tImgLive').onclick = () => { toolModal.classList.add('hidden'); openVisionSafe(); };
+              });
+            return;
+          case 'math':
+            openTool('Math Solver', 'Instant calculation + step-by-step AI help',
+              `<input id="tMathIn" class="tool-input" placeholder="e.g., (245 * 18) / 3 + sqrt(144)" />
+              <div class="tool-row">
+                <button id="tMathCalc" class="btn primary" type="button" style="flex:1;">Solve Instantly</button>
+                <button id="tMathAi" class="btn" type="button" style="flex:1;">Explain Steps</button>
+              </div>
+              <div id="tMathOut" class="tool-out">Enter any math expression.</div>`,
+              (b) => {
+                const safeEval = (expr) => {
+                  const clean = expr.replace(/\^/g,'**').replace(/sqrt\(/gi,'Math.sqrt(').replace(/sin\(/gi,'Math.sin(').replace(/cos\(/gi,'Math.cos(').replace(/tan\(/gi,'Math.tan(').replace(/log\(/gi,'Math.log10(').replace(/pi/gi,'Math.PI');
+                  if (!/^[0-9+\-*/().%\sMathsqrtincologPI]+$/.test(clean)) throw new Error('Unsupported expression');
+                  return Function(`"use strict"; return (${clean});`)();
+                };
+                b.querySelector('#tMathCalc').onclick = () => {
+                  try {
+                    const expr = b.querySelector('#tMathIn').value.trim();
+                    b.querySelector('#tMathOut').textContent = `${expr} = ${safeEval(expr)}`;
+                  } catch (err) {
+                    b.querySelector('#tMathOut').textContent = `Could not evaluate locally (${err.message}). Tap "Explain Steps" to solve with JARVIS AI.`;
+                  }
+                };
+                b.querySelector('#tMathAi').onclick = () => {
+                  const expr = b.querySelector('#tMathIn').value.trim();
+                  if (expr) sendPromptToJarvis(`Solve step by step: ${expr}`);
+                };
+              });
+            return;
+          case 'units': {
+            const units = {
+              Length: { m: 1, km: 1000, cm: 0.01, mm: 0.001, ft: 0.3048, in: 0.0254, mi: 1609.344 },
+              Weight: { kg: 1, g: 0.001, lb: 0.45359237, oz: 0.028349523, ton: 1000 },
+              Speed: { 'm/s': 1, 'km/h': 1 / 3.6, mph: 0.44704 },
+              Data: { B: 1, KB: 1024, MB: 1048576, GB: 1073741824, TB: 1099511627776 },
+              Time: { sec: 1, min: 60, hr: 3600, day: 86400 },
+            };
+            const renderUnits = (b) => {
+              b.innerHTML = `<select id="tUCat" class="tool-select">${Object.keys(units).map(c => `<option>${c}</option>`).join('')}<option>Temperature</option></select>
+                <div class="tool-grid-3">
+                  <input id="tUVal" class="tool-input" type="number" value="1" />
+                  <select id="tUFrom" class="tool-select"></select>
+                  <select id="tUTo" class="tool-select"></select>
+                </div>
+                <div id="tUOut" class="tool-out" style="font-size:16px;font-weight:700;color:#38bdf8;"></div>`;
+              const catEl = b.querySelector('#tUCat'), fEl = b.querySelector('#tUFrom'), tEl = b.querySelector('#tUTo'), vEl = b.querySelector('#tUVal'), oEl = b.querySelector('#tUOut');
+              const fill = () => {
+                const keys = catEl.value === 'Temperature' ? ['C','F','K'] : Object.keys(units[catEl.value]);
+                fEl.innerHTML = keys.map(k => `<option>${k}</option>`).join('');
+                tEl.innerHTML = keys.map(k => `<option>${k}</option>`).join('');
+                if (keys[1]) tEl.value = keys[1];
+                calc();
+              };
+              const calc = () => {
+                const v = parseFloat(vEl.value) || 0, f = fEl.value, t = tEl.value;
+                let res = v;
+                if (catEl.value === 'Temperature') {
+                  let c = f === 'C' ? v : f === 'F' ? (v - 32) * 5 / 9 : v - 273.15;
+                  res = t === 'C' ? c : t === 'F' ? c * 9 / 5 + 32 : c + 273.15;
+                } else {
+                  res = (v * units[catEl.value][f]) / units[catEl.value][t];
+                }
+                oEl.textContent = `${v} ${f} = ${Number(res.toFixed(6))} ${t}`;
+              };
+              catEl.onchange = fill; fEl.onchange = calc; tEl.onchange = calc; vEl.oninput = calc;
+              fill();
+            };
+            openTool('Unit Converter', 'Offline instant conversions', '', renderUnits);
+            return;
+          }
+          case 'fitness': {
+            const renderFit = (b) => {
+              const h = loadJson(UP_HEALTH_KEY, { water: 0, steps: 0 });
+              b.innerHTML = `<div class="tool-grid-2">
+                  <div class="tool-kpi"><div class="lbl">Water Glasses</div><div class="val">${h.water}/8</div><button id="tFW" class="btn primary" style="margin-top:6px;width:100%;">+ 1 Glass</button></div>
+                  <div class="tool-kpi"><div class="lbl">Steps Today</div><div class="val">${h.steps}</div><button id="tFS" class="btn primary" style="margin-top:6px;width:100%;">+ 500 Steps</button></div>
+                </div>
+                <div class="tool-grid-2" style="margin-top:4px;">
+                  <input id="tFH" class="tool-input" type="number" placeholder="Height (cm)" value="170" />
+                  <input id="tFWt" class="tool-input" type="number" placeholder="Weight (kg)" value="68" />
+                </div>
+                <button id="tFBmi" class="btn" type="button">Calculate BMI</button>
+                <div id="tFOut" class="tool-out">Tip: Stay hydrated, stretch every hour, and aim for 7–8 hours of sleep.</div>`;
+              b.querySelector('#tFW').onclick = () => { h.water++; saveJson(UP_HEALTH_KEY, h); renderFit(b); };
+              b.querySelector('#tFS').onclick = () => { h.steps += 500; saveJson(UP_HEALTH_KEY, h); renderFit(b); };
+              b.querySelector('#tFBmi').onclick = () => {
+                const cm = parseFloat(b.querySelector('#tFH').value) || 170;
+                const kg = parseFloat(b.querySelector('#tFWt').value) || 68;
+                const bmi = kg / ((cm / 100) ** 2);
+                const cat = bmi < 18.5 ? 'Underweight' : bmi < 25 ? 'Normal' : bmi < 30 ? 'Overweight' : 'Obese';
+                b.querySelector('#tFOut').textContent = `BMI: ${bmi.toFixed(1)} (${cat})`;
+              };
+            };
+            openTool('Fitness & Health Tips', 'Hydration, steps & BMI tracker', '', renderFit);
+            return;
+          }
+        }
+      }
+
+      if (el('closeUpgradesBtn')) el('closeUpgradesBtn').onclick = () => upgradesModal.classList.add('hidden');
+      if (el('closeToolBtn')) el('closeToolBtn').onclick = () => toolModal.classList.add('hidden');
+      if (el('toolBackUpgradesBtn')) el('toolBackUpgradesBtn').onclick = () => { toolModal.classList.add('hidden'); openUpgradesHub(); };
+      if (el('ufSettingsBtn')) el('ufSettingsBtn').onclick = () => { upgradesModal.classList.add('hidden'); settingsModal.classList.remove('hidden'); };
+      if (el('ufInsightsBtn')) el('ufInsightsBtn').onclick = () => launchModule('analytics');
+      if (el('ufFavBtn')) el('ufFavBtn').onclick = () => openUpgradesHub(true);
+      if (el('ufMicBtn')) el('ufMicBtn').onclick = () => { upgradesModal.classList.add('hidden'); if (el('orbBtn')) el('orbBtn').click(); };
+      if (el('ufExitBtn')) el('ufExitBtn').onclick = () => {
+        if (confirm('Exit J.A.R.V.I.S.?')) {
+          if (hasNative() && window.AndroidJarvis.exitApp) window.AndroidJarvis.exitApp();
+          else upgradesModal.classList.add('hidden');
+        }
+      };
+      if (el('vrToggleStereoBtn')) el('vrToggleStereoBtn').onclick = () => {
+        vrStereo = !vrStereo;
+        if (el('vrEyeRight')) el('vrEyeRight').classList.toggle('hidden', !vrStereo);
+      };
+      if (el('vrSpeakBtn')) el('vrSpeakBtn').onclick = () => { if (el('orbBtn')) el('orbBtn').click(); };
+      if (el('vrVisionBtn')) el('vrVisionBtn').onclick = () => { vrOverlay.classList.add('hidden'); openVisionSafe(); };
+      if (el('vrExitBtn')) el('vrExitBtn').onclick = () => vrOverlay.classList.add('hidden');
     })();
   </script>
 </body>

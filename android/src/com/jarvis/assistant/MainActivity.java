@@ -3,22 +3,28 @@ package com.jarvis.assistant;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.BatteryManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
+import android.view.KeyEvent;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -654,6 +660,169 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                     startActivity(i);
                 } catch (Throwable t) {
                     Toast.makeText(MainActivity.this, "Vision launch error: " + t.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openAndroidSettings(String section) {
+            final String s = section == null ? "main" : section.trim().toLowerCase(Locale.ROOT);
+            mainHandler.post(() -> {
+                try {
+                    String action;
+                    switch (s) {
+                        case "wifi": action = Settings.ACTION_WIFI_SETTINGS; break;
+                        case "bluetooth": action = Settings.ACTION_BLUETOOTH_SETTINGS; break;
+                        case "display": action = Settings.ACTION_DISPLAY_SETTINGS; break;
+                        case "sound": action = Settings.ACTION_SOUND_SETTINGS; break;
+                        case "battery": action = Settings.ACTION_BATTERY_SAVER_SETTINGS; break;
+                        case "apps": action = Settings.ACTION_APPLICATION_SETTINGS; break;
+                        case "location": action = Settings.ACTION_LOCATION_SOURCE_SETTINGS; break;
+                        case "storage": action = Settings.ACTION_INTERNAL_STORAGE_SETTINGS; break;
+                        case "security": action = Settings.ACTION_SECURITY_SETTINGS; break;
+                        default: action = Settings.ACTION_SETTINGS; break;
+                    }
+                    Intent intent = new Intent(action);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(intent);
+                } catch (Throwable t) {
+                    Toast.makeText(MainActivity.this, "Could not open setting: " + s, Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean openAppByQuery(String query) {
+            if (query == null || query.trim().isEmpty()) return false;
+            final String q = query.trim().toLowerCase(Locale.ROOT);
+            try {
+                if (q.contains("camera") || q.contains("vision")) {
+                    openVision();
+                    return true;
+                }
+                if (q.contains("setting")) {
+                    openAndroidSettings("main");
+                    return true;
+                }
+                if (q.contains("phone") || q.contains("dial")) {
+                    mainHandler.post(() -> startActivity(new Intent(Intent.ACTION_DIAL)));
+                    return true;
+                }
+                if (q.contains("clock") || q.contains("alarm")) {
+                    mainHandler.post(() -> {
+                        try {
+                            Intent i = new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS);
+                            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(i);
+                        } catch (Exception e) {
+                            Toast.makeText(MainActivity.this, "Clock app not found", Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                    return true;
+                }
+                String[] candidates;
+                if (q.contains("youtube")) candidates = new String[]{"com.google.android.youtube"};
+                else if (q.contains("chrome") || q.contains("browser")) candidates = new String[]{"com.android.chrome"};
+                else if (q.contains("map")) candidates = new String[]{"com.google.android.apps.maps"};
+                else if (q.contains("spotify")) candidates = new String[]{"com.spotify.music"};
+                else if (q.contains("whatsapp")) candidates = new String[]{"com.whatsapp"};
+                else if (q.contains("calc")) candidates = new String[]{"com.google.android.calculator", "com.android.calculator2"};
+                else if (q.contains("calendar")) candidates = new String[]{"com.google.android.calendar", "com.android.calendar"};
+                else if (q.contains("message") || q.contains("sms")) candidates = new String[]{"com.google.android.apps.messaging", "com.android.mms"};
+                else if (q.contains("music")) candidates = new String[]{"com.google.android.apps.youtube.music", "com.spotify.music"};
+                else if (q.contains("mail") || q.contains("gmail")) candidates = new String[]{"com.google.android.gm"};
+                else if (q.contains("photo") || q.contains("gallery")) candidates = new String[]{"com.google.android.apps.photos"};
+                else candidates = new String[]{q};
+
+                PackageManager pm = getPackageManager();
+                for (String pkg : candidates) {
+                    Intent launch = pm.getLaunchIntentForPackage(pkg);
+                    if (launch != null) {
+                        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        mainHandler.post(() -> startActivity(launch));
+                        return true;
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            mainHandler.post(() -> Toast.makeText(MainActivity.this, "App not installed: " + query, Toast.LENGTH_SHORT).show());
+            return false;
+        }
+
+        @JavascriptInterface
+        public String mediaControl(String action) {
+            String act = action == null ? "" : action.trim().toLowerCase(Locale.ROOT);
+            try {
+                AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (am == null) return "Audio service unavailable";
+                switch (act) {
+                    case "vol_up":
+                        am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI);
+                        return "Volume increased";
+                    case "vol_down":
+                        am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
+                        return "Volume decreased";
+                    case "mute":
+                        am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI);
+                        return "Mute toggled";
+                    case "playpause":
+                        am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+                        am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+                        return "Play/Pause sent";
+                    case "next":
+                        am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT));
+                        am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_NEXT));
+                        return "Next track sent";
+                    case "prev":
+                        am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS));
+                        am.dispatchMediaKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PREVIOUS));
+                        return "Previous track sent";
+                    default:
+                        return "Unknown media action";
+                }
+            } catch (Throwable t) {
+                return "Media control error: " + t.getMessage();
+            }
+        }
+
+        @JavascriptInterface
+        public String getDeviceTelemetryJson() {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("model", Build.MANUFACTURER + " " + Build.MODEL);
+                o.put("android", Build.VERSION.RELEASE);
+                o.put("sdk", Build.VERSION.SDK_INT);
+                BatteryManager bm = (BatteryManager) getSystemService(Context.BATTERY_SERVICE);
+                int pct = bm != null ? bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) : -1;
+                o.put("battery", pct);
+                o.put("charging", bm != null && bm.isCharging());
+                ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+                if (am != null) {
+                    ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+                    am.getMemoryInfo(mi);
+                    o.put("ramTotalMb", mi.totalMem / (1024L * 1024L));
+                    o.put("ramAvailMb", mi.availMem / (1024L * 1024L));
+                }
+                AudioManager audio = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+                if (audio != null) {
+                    o.put("mediaVol", audio.getStreamVolume(AudioManager.STREAM_MUSIC));
+                    o.put("mediaVolMax", audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+                }
+                return o.toString();
+            } catch (Throwable t) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public void exitApp() {
+            mainHandler.post(() -> {
+                try {
+                    if (tts != null) tts.stop();
+                    if (mediaPlayer != null && mediaPlayer.isPlaying()) mediaPlayer.stop();
+                    finishAffinity();
+                } catch (Throwable ignored) {
+                    finish();
                 }
             });
         }
