@@ -7,4 +7,13 @@
         <item name="android:colorPrimary">#0ea5e9</item>
         <item name="android:colorAccent">#22d3ee</item>
     </style>
+
+    <style name="VisionTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#040811</item>
+        <item name="android:statusBarColor">#040811</item>
+        <item name="android:navigationBarColor">#040811</item>
+        <item name="colorPrimary">#0ea5e9</item>
+        <item name="colorPrimaryDark">#040811</item>
+        <item name="colorAccent">#22d3ee</item>
+    </style>
 </resources>

@@ -411,7 +411,7 @@ public final class VisionActivity extends AppCompatActivity {
                 .build();
             objectDetector = ObjectDetector.createFromOptions(this, options);
             delegateLabel = config.useGpu ? "GPU" : "CPU";
-        } catch (Exception gpuOrInitErr) {
+        } catch (Throwable gpuOrInitErr) {
             if (config.useGpu) {
                 config.useGpu = false;
                 initObjectDetector();
@@ -427,20 +427,27 @@ public final class VisionActivity extends AppCompatActivity {
 
     private void startCamera() {
         emergencyStopped.set(false);
-        ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(this);
-        future.addListener(() -> {
-            try {
-                cameraProvider = future.get();
-                bindCameraUseCases();
-            } catch (Exception e) {
-                updateStatusBadge("CAM ERR", "#EF4444", "Camera init failed: " + e.getMessage());
-            }
-        }, ContextCompat.getMainExecutor(this));
+        try {
+            ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(this);
+            future.addListener(() -> {
+                try {
+                    cameraProvider = future.get();
+                    bindCameraUseCases();
+                } catch (Throwable e) {
+                    updateStatusBadge("CAM ERR", "#EF4444", "Camera init failed: " + e.getMessage());
+                }
+            }, ContextCompat.getMainExecutor(this));
+        } catch (Throwable e) {
+            updateStatusBadge("CAM ERR", "#EF4444", "Camera error: " + e.getMessage());
+        }
     }
 
     private void bindCameraUseCases() {
         if (cameraProvider == null || !hasCameraPermission() || emergencyStopped.get()) return;
-        cameraProvider.unbindAll();
+        try {
+            cameraProvider.unbindAll();
+        } catch (Throwable ignored) {
+        }
 
         Preview preview = new Preview.Builder().build();
         preview.setSurfaceProvider(previewView.getSurfaceProvider());
@@ -467,7 +474,7 @@ public final class VisionActivity extends AppCompatActivity {
             pauseBtn.setText("Pause");
             updateStatusBadge("CAMERA ACTIVE", "#22C55E",
                 (config.useFrontCamera ? "Front" : "Rear") + " · On-device · " + delegateLabel);
-        } catch (Exception e) {
+        } catch (Throwable e) {
             cameraBound.set(false);
             updateStatusBadge("BIND ERR", "#EF4444", e.getMessage());
         }
@@ -932,6 +939,14 @@ public final class VisionActivity extends AppCompatActivity {
             }
         } else if (requestCode == REQ_AUDIO && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             listenForVoiceCommand();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!cameraBound.get() && hasCameraPermission() && !emergencyStopped.get()) {
+            startCamera();
         }
     }
 

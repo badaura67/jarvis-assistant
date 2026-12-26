@@ -634,19 +634,27 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         @JavascriptInterface
         public void openVision() {
             mainHandler.post(() -> {
-                Intent i = new Intent(MainActivity.this, com.jarvis.assistant.vision.VisionActivity.class);
-                startActivity(i);
+                try {
+                    Intent i = new Intent(MainActivity.this, com.jarvis.assistant.vision.VisionActivity.class);
+                    startActivity(i);
+                } catch (Throwable t) {
+                    Toast.makeText(MainActivity.this, "Vision launch error: " + t.getMessage(), Toast.LENGTH_LONG).show();
+                }
             });
         }
 
         @JavascriptInterface
         public void handleVisionCommand(String command) {
             mainHandler.post(() -> {
-                Intent i = new Intent(MainActivity.this, com.jarvis.assistant.vision.VisionActivity.class);
-                if (command != null && !command.trim().isEmpty()) {
-                    i.putExtra(com.jarvis.assistant.vision.VisionActivity.EXTRA_VISION_COMMAND, command.trim());
+                try {
+                    Intent i = new Intent(MainActivity.this, com.jarvis.assistant.vision.VisionActivity.class);
+                    if (command != null && !command.trim().isEmpty()) {
+                        i.putExtra(com.jarvis.assistant.vision.VisionActivity.EXTRA_VISION_COMMAND, command.trim());
+                    }
+                    startActivity(i);
+                } catch (Throwable t) {
+                    Toast.makeText(MainActivity.this, "Vision launch error: " + t.getMessage(), Toast.LENGTH_LONG).show();
                 }
-                startActivity(i);
             });
         }
 
