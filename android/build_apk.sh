@@ -30,7 +30,8 @@ if [[ -z "${BUILT_APK:-}" || ! -f "$BUILT_APK" ]]; then
   exit 1
 fi
 
-OUT_APK="$ROOT_DIR/JARVIS-v2.0.apk"
+mkdir -p "$ROOT_DIR/releases"
+OUT_APK="$ROOT_DIR/releases/JARVIS-v3.0-obsidian.apk"
 cp -f "$BUILT_APK" "$OUT_APK"
 
 echo "[2/2] Verifying APK signature..."

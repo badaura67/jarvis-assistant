@@ -389,7 +389,7 @@ public final class VisionActivity extends AppCompatActivity {
         LinearLayout brand = new LinearLayout(this);
         brand.setOrientation(LinearLayout.HORIZONTAL);
         brand.setGravity(Gravity.CENTER_VERTICAL);
-        brand.setBackground(glassBg(Color.argb(155, 5, 14, 28), Color.argb(120, 34, 211, 238), 18, 1f));
+        brand.setBackground(glassBg(Color.argb(155, 10, 12, 18), Color.argb(120, 16, 185, 129), 18, 1f));
         brand.setPadding(dp(6), dp(4), dp(10), dp(4));
         brand.setOnClickListener(v -> {
             stopCameraImmediately();
@@ -404,12 +404,12 @@ public final class VisionActivity extends AppCompatActivity {
         brandText.setPadding(dp(7), 0, 0, 0);
         TextView title = new TextView(this);
         title.setText("J.A.R.V.I.S.");
-        title.setTextColor(Color.parseColor("#E0F2FE"));
+        title.setTextColor(Color.parseColor("#F4F4F5"));
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
         title.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         TextView sub = new TextView(this);
         sub.setText("VISION v2.5 · ← HUD");
-        sub.setTextColor(Color.parseColor("#38BDF8"));
+        sub.setTextColor(Color.parseColor("#34D399"));
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.2f);
         sub.setTypeface(Typeface.MONOSPACE);
         brandText.addView(title);
@@ -425,7 +425,7 @@ public final class VisionActivity extends AppCompatActivity {
         LinearLayout livePill = new LinearLayout(this);
         livePill.setOrientation(LinearLayout.HORIZONTAL);
         livePill.setGravity(Gravity.CENTER_VERTICAL);
-        livePill.setBackground(glassBg(Color.argb(175, 4, 15, 30), Color.argb(130, 34, 211, 238), 20, 1f));
+        livePill.setBackground(glassBg(Color.argb(175, 10, 12, 18), Color.argb(130, 16, 185, 129), 20, 1f));
         livePill.setPadding(dp(10), dp(4), dp(10), dp(4));
 
         liveDotView = new TextView(this);
@@ -436,7 +436,7 @@ public final class VisionActivity extends AppCompatActivity {
 
         liveStatusView = new TextView(this);
         liveStatusView.setText("INIT · ON-DEVICE");
-        liveStatusView.setTextColor(Color.parseColor("#E0F2FE"));
+        liveStatusView.setTextColor(Color.parseColor("#F4F4F5"));
         liveStatusView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f);
         liveStatusView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         liveStatusView.setSingleLine(true);
@@ -450,10 +450,10 @@ public final class VisionActivity extends AppCompatActivity {
         // Right: Battery + Clock pill
         clockBatteryView = new TextView(this);
         clockBatteryView.setText("--% · --:--");
-        clockBatteryView.setTextColor(Color.parseColor("#BAE6FD"));
+        clockBatteryView.setTextColor(Color.parseColor("#A7F3D0"));
         clockBatteryView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f);
         clockBatteryView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        clockBatteryView.setBackground(glassBg(Color.argb(155, 5, 14, 28), Color.argb(110, 56, 189, 248), 16, 1f));
+        clockBatteryView.setBackground(glassBg(Color.argb(155, 10, 12, 18), Color.argb(110, 52, 211, 153), 16, 1f));
         clockBatteryView.setPadding(dp(9), dp(5), dp(9), dp(5));
         bar.addView(clockBatteryView);
 
@@ -468,11 +468,11 @@ public final class VisionActivity extends AppCompatActivity {
         scanBarCard = new LinearLayout(this);
         LinearLayout scanCard = (LinearLayout) scanBarCard;
         scanCard.setOrientation(LinearLayout.VERTICAL);
-        scanCard.setBackground(glassBg(Color.argb(145, 4, 14, 28), Color.argb(120, 34, 211, 238), 12, 1f));
+        scanCard.setBackground(glassBg(Color.argb(145, 10, 12, 18), Color.argb(120, 16, 185, 129), 12, 1f));
         scanCard.setPadding(dp(8), dp(6), dp(8), dp(7));
         TextView scanTitle = new TextView(this);
         scanTitle.setText("SCANNING...");
-        scanTitle.setTextColor(Color.parseColor("#7DD3FC"));
+        scanTitle.setTextColor(Color.parseColor("#6EE7B7"));
         scanTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.8f);
         scanTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         scanCard.addView(scanTitle);
@@ -481,7 +481,7 @@ public final class VisionActivity extends AppCompatActivity {
         LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8));
         spLp.topMargin = dp(2);
         if (scanProgress.getIndeterminateDrawable() != null) {
-            scanProgress.getIndeterminateDrawable().setColorFilter(Color.parseColor("#22D3EE"), android.graphics.PorterDuff.Mode.SRC_IN);
+            scanProgress.getIndeterminateDrawable().setColorFilter(Color.parseColor("#10B981"), android.graphics.PorterDuff.Mode.SRC_IN);
         }
         scanCard.addView(scanProgress, spLp);
         col.addView(scanCard, marginBottom(dp(7)));
@@ -489,7 +489,7 @@ public final class VisionActivity extends AppCompatActivity {
         // Card 2: Collapsible OBJECTS DETECTED counter
         LinearLayout countCard = new LinearLayout(this);
         countCard.setOrientation(LinearLayout.VERTICAL);
-        countCard.setBackground(glassBg(Color.argb(150, 4, 14, 28), Color.argb(135, 34, 211, 238), 12, 1.1f));
+        countCard.setBackground(glassBg(Color.argb(150, 10, 12, 18), Color.argb(135, 16, 185, 129), 12, 1.1f));
         countCard.setPadding(dp(8), dp(6), dp(8), dp(7));
 
         TextView header = makeCardHeader("OBJECTS ▾");
@@ -502,7 +502,7 @@ public final class VisionActivity extends AppCompatActivity {
 
         totalCountView = new TextView(this);
         totalCountView.setText("0");
-        totalCountView.setTextColor(Color.parseColor("#22D3EE"));
+        totalCountView.setTextColor(Color.parseColor("#10B981"));
         totalCountView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f);
         totalCountView.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         totalCountView.setPadding(0, 0, dp(8), 0);
@@ -533,7 +533,7 @@ public final class VisionActivity extends AppCompatActivity {
         // Panel 1: Collapsible TRACKED OBJECTS with live cropped thumbnails
         LinearLayout trackedCard = new LinearLayout(this);
         trackedCard.setOrientation(LinearLayout.VERTICAL);
-        trackedCard.setBackground(glassBg(Color.argb(155, 4, 14, 28), Color.argb(145, 34, 211, 238), 14, 1.2f));
+        trackedCard.setBackground(glassBg(Color.argb(155, 10, 12, 18), Color.argb(145, 16, 185, 129), 14, 1.2f));
         trackedCard.setPadding(dp(9), dp(7), dp(9), dp(8));
 
         TextView tHead = makeCardHeader("TRACKED OBJECTS ▾");
@@ -562,7 +562,7 @@ public final class VisionActivity extends AppCompatActivity {
         // Panel 2: Collapsible RECENT EVENTS with color-coded timeline dots
         LinearLayout eventsCard = new LinearLayout(this);
         eventsCard.setOrientation(LinearLayout.VERTICAL);
-        eventsCard.setBackground(glassBg(Color.argb(155, 4, 14, 28), Color.argb(135, 56, 189, 248), 14, 1.2f));
+        eventsCard.setBackground(glassBg(Color.argb(155, 10, 12, 18), Color.argb(135, 52, 211, 153), 14, 1.2f));
         eventsCard.setPadding(dp(9), dp(7), dp(9), dp(8));
 
         TextView eHead = makeCardHeader("RECENT EVENTS ▾");
@@ -642,8 +642,8 @@ public final class VisionActivity extends AppCompatActivity {
         leftGroup.setOrientation(LinearLayout.HORIZONTAL);
         leftGroup.setGravity(Gravity.CENTER_VERTICAL);
 
-        leftGroup.addView(makeRoundControl("⚙", "CAM", "#0C4A6E", "#7DD3FC", v -> showSettingsDialog()));
-        View hudBtn = makeRoundControl("◉", "HUD", "#083344", "#22D3EE", v -> toggleHudVisibility());
+        leftGroup.addView(makeRoundControl("⚙", "CAM", "#064E3B", "#6EE7B7", v -> showSettingsDialog()));
+        View hudBtn = makeRoundControl("◉", "HUD", "#022C22", "#10B981", v -> toggleHudVisibility());
         hudToggleLabel = (TextView) ((LinearLayout) hudBtn).getChildAt(1);
         leftGroup.addView(hudBtn);
         leftGroup.addView(makeRoundControl("■", "STOP", "#450A0A", "#FCA5A5", v -> emergencyShutdown()));
@@ -654,7 +654,7 @@ public final class VisionActivity extends AppCompatActivity {
         LinearLayout askPill = new LinearLayout(this);
         askPill.setOrientation(LinearLayout.HORIZONTAL);
         askPill.setGravity(Gravity.CENTER_VERTICAL);
-        askPill.setBackground(glassBg(Color.argb(190, 6, 22, 42), Color.parseColor("#22D3EE"), 28, 1.8f));
+        askPill.setBackground(glassBg(Color.argb(190, 14, 18, 22), Color.parseColor("#10B981"), 28, 1.8f));
         askPill.setPadding(dp(10), dp(6), dp(6), dp(6));
         LinearLayout.LayoutParams pillLp = new LinearLayout.LayoutParams(0, dp(52), 1f);
         pillLp.setMargins(dp(8), 0, dp(8), 0);
@@ -670,13 +670,13 @@ public final class VisionActivity extends AppCompatActivity {
         askLabels.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView askTitle = new TextView(this);
         askTitle.setText("ASK JARVIS");
-        askTitle.setTextColor(Color.parseColor("#7DD3FC"));
+        askTitle.setTextColor(Color.parseColor("#6EE7B7"));
         askTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         askTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         askTitle.setSingleLine(true);
         askPillSubtitle = new TextView(this);
         askPillSubtitle.setText("Ask about what you see...");
-        askPillSubtitle.setTextColor(Color.parseColor("#BAE6FD"));
+        askPillSubtitle.setTextColor(Color.parseColor("#A7F3D0"));
         askPillSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
         askPillSubtitle.setSingleLine(true);
         askPillSubtitle.setEllipsize(TextUtils.TruncateAt.END);
@@ -690,7 +690,7 @@ public final class VisionActivity extends AppCompatActivity {
         dockMic.setText("🎙");
         dockMic.setGravity(Gravity.CENTER);
         dockMic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
-        dockMic.setBackground(glassBg(Color.argb(215, 8, 51, 68), Color.parseColor("#38BDF8"), 22, 1.5f));
+        dockMic.setBackground(glassBg(Color.argb(215, 6, 78, 59), Color.parseColor("#34D399"), 22, 1.5f));
         dockMic.setOnClickListener(v -> {
             if (!askPanelOpen) toggleAskPanel(true);
             listenForVoiceCommand(true);
@@ -724,10 +724,10 @@ public final class VisionActivity extends AppCompatActivity {
     private TextView makeQuickOptionPill(String text, View.OnClickListener onClick) {
         TextView tv = new TextView(this);
         tv.setText(text);
-        tv.setTextColor(Color.parseColor("#E0F2FE"));
+        tv.setTextColor(Color.parseColor("#F4F4F5"));
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.2f);
         tv.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        tv.setBackground(glassBg(Color.argb(175, 4, 18, 36), Color.argb(135, 34, 211, 238), 14, 1f));
+        tv.setBackground(glassBg(Color.argb(175, 14, 18, 22), Color.argb(135, 16, 185, 129), 14, 1f));
         tv.setPadding(dp(9), dp(4), dp(9), dp(4));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -740,7 +740,7 @@ public final class VisionActivity extends AppCompatActivity {
     private LinearLayout buildAskJarvisPanel() {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(glassBg(Color.argb(218, 4, 13, 28), Color.parseColor("#22D3EE"), 18, 1.5f));
+        panel.setBackground(glassBg(Color.argb(218, 10, 12, 18), Color.parseColor("#10B981"), 18, 1.5f));
         panel.setPadding(dp(12), dp(10), dp(12), dp(10));
 
         // Header row
@@ -750,7 +750,7 @@ public final class VisionActivity extends AppCompatActivity {
 
         TextView title = new TextView(this);
         title.setText("ASK JARVIS · LIVE VISION");
-        title.setTextColor(Color.parseColor("#7DD3FC"));
+        title.setTextColor(Color.parseColor("#6EE7B7"));
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
         title.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         title.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -790,9 +790,9 @@ public final class VisionActivity extends AppCompatActivity {
         for (String s : suggestions) {
             TextView c = new TextView(this);
             c.setText(s);
-            c.setTextColor(Color.parseColor("#BAE6FD"));
+            c.setTextColor(Color.parseColor("#A7F3D0"));
             c.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f);
-            c.setBackground(glassBg(Color.argb(160, 8, 28, 52), Color.argb(120, 56, 189, 248), 14, 1f));
+            c.setBackground(glassBg(Color.argb(160, 14, 18, 22), Color.argb(120, 52, 211, 153), 14, 1f));
             c.setPadding(dp(9), dp(4), dp(9), dp(4));
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -828,7 +828,7 @@ public final class VisionActivity extends AppCompatActivity {
         askInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         askInput.setSingleLine(true);
         askInput.setImeOptions(EditorInfo.IME_ACTION_SEND);
-        askInput.setBackground(glassBg(Color.argb(190, 2, 8, 20), Color.argb(120, 56, 189, 248), 14, 1f));
+        askInput.setBackground(glassBg(Color.argb(190, 10, 12, 18), Color.argb(120, 52, 211, 153), 14, 1f));
         askInput.setPadding(dp(11), dp(8), dp(11), dp(8));
         askInput.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         askInput.setOnEditorActionListener((v, actionId, event) -> {
@@ -844,7 +844,7 @@ public final class VisionActivity extends AppCompatActivity {
         askMicBtn.setText("🎙");
         askMicBtn.setGravity(Gravity.CENTER);
         askMicBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
-        askMicBtn.setBackground(glassBg(Color.argb(200, 8, 51, 68), Color.parseColor("#38BDF8"), 14, 1f));
+        askMicBtn.setBackground(glassBg(Color.argb(200, 6, 78, 59), Color.parseColor("#34D399"), 14, 1f));
         LinearLayout.LayoutParams mLp = new LinearLayout.LayoutParams(dp(40), dp(38));
         mLp.leftMargin = dp(6);
         askMicBtn.setOnClickListener(v -> listenForVoiceCommand(true));
@@ -856,7 +856,7 @@ public final class VisionActivity extends AppCompatActivity {
         sendBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
         sendBtn.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         sendBtn.setTextColor(Color.parseColor("#04101C"));
-        sendBtn.setBackground(glassBg(Color.parseColor("#22D3EE"), Color.parseColor("#7DD3FC"), 14, 1f));
+        sendBtn.setBackground(glassBg(Color.parseColor("#10B981"), Color.parseColor("#6EE7B7"), 14, 1f));
         LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(dp(58), dp(38));
         sLp.leftMargin = dp(6);
         sendBtn.setOnClickListener(v -> submitVisionQuestion(askInput.getText().toString()));
@@ -929,7 +929,7 @@ public final class VisionActivity extends AppCompatActivity {
     private TextView makeCardHeader(String text) {
         TextView tv = new TextView(this);
         tv.setText(text);
-        tv.setTextColor(Color.parseColor("#38BDF8"));
+        tv.setTextColor(Color.parseColor("#34D399"));
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.2f);
         tv.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         tv.setPadding(0, 0, 0, dp(3));
@@ -1041,7 +1041,7 @@ public final class VisionActivity extends AppCompatActivity {
         }
 
         isAnalyzingQuestion.set(true);
-        updateAskStatus("ANALYSING FRAME...", "#22D3EE", true);
+        updateAskStatus("ANALYSING FRAME...", "#10B981", true);
         askPillSubtitle.setText("Analysing live frame...");
 
         // Snapshot current real camera frame safely (non-blocking)
@@ -1090,7 +1090,7 @@ public final class VisionActivity extends AppCompatActivity {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(glassBg(
             isUser ? Color.argb(180, 12, 74, 110) : Color.argb(190, 7, 20, 38),
-            isUser ? Color.parseColor("#38BDF8") : (uncertain ? Color.parseColor("#F59E0B") : Color.argb(135, 34, 211, 238)),
+            isUser ? Color.parseColor("#34D399") : (uncertain ? Color.parseColor("#F59E0B") : Color.argb(135, 16, 185, 129)),
             12, 1f));
         card.setPadding(dp(9), dp(6), dp(9), dp(6));
 
@@ -1104,7 +1104,7 @@ public final class VisionActivity extends AppCompatActivity {
 
         TextView meta = new TextView(this);
         meta.setText(badge.isEmpty() ? sender : sender + " · " + badge);
-        meta.setTextColor(isUser ? Color.parseColor("#BAE6FD") : (uncertain ? Color.parseColor("#FDE68A") : Color.parseColor("#38BDF8")));
+        meta.setTextColor(isUser ? Color.parseColor("#A7F3D0") : (uncertain ? Color.parseColor("#FDE68A") : Color.parseColor("#34D399")));
         meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.2f);
         meta.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         card.addView(meta);
@@ -1227,7 +1227,7 @@ public final class VisionActivity extends AppCompatActivity {
             cameraProvider.bindToLifecycle(this, selector, preview, analysis);
             cameraBound.set(true);
             paused.set(false);
-            if (reactorView != null) reactorView.setAccent(Color.parseColor("#22D3EE"), true);
+            if (reactorView != null) reactorView.setAccent(Color.parseColor("#10B981"), true);
             if (scanBarCard != null) scanBarCard.setVisibility(View.VISIBLE);
             updateLivePill("LIVE", "#22C55E", resolutionLabel() + " · " + delegateLabel);
         } catch (Throwable e) {
@@ -1379,7 +1379,7 @@ public final class VisionActivity extends AppCompatActivity {
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setBackground(glassBg(
                 locked ? Color.argb(180, 12, 74, 110) : Color.argb(145, 7, 19, 36),
-                locked ? Color.parseColor("#38BDF8") : (t.uncertain ? Color.argb(150, 251, 191, 36) : Color.argb(95, 34, 211, 238)),
+                locked ? Color.parseColor("#34D399") : (t.uncertain ? Color.argb(150, 251, 191, 36) : Color.argb(95, 16, 185, 129)),
                 9, 1f));
             row.setPadding(dp(5), dp(5), dp(6), dp(5));
             LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(
@@ -1396,7 +1396,7 @@ public final class VisionActivity extends AppCompatActivity {
 
             ImageView iv = new ImageView(this);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            iv.setBackground(glassBg(Color.parseColor("#020617"), Color.argb(140, 56, 189, 248), 6, 1f));
+            iv.setBackground(glassBg(Color.parseColor("#06070B"), Color.argb(140, 52, 211, 153), 6, 1f));
             Bitmap thumb = thumbCache.get(t.id);
             if (thumb != null && !thumb.isRecycled()) {
                 iv.setImageBitmap(thumb);
@@ -1410,7 +1410,7 @@ public final class VisionActivity extends AppCompatActivity {
 
             TextView name = new TextView(this);
             name.setText(t.tag() + " " + t.label.toUpperCase(Locale.ROOT));
-            name.setTextColor(t.uncertain ? Color.parseColor("#FDE68A") : Color.parseColor("#E0F2FE"));
+            name.setTextColor(t.uncertain ? Color.parseColor("#FDE68A") : Color.parseColor("#F4F4F5"));
             name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.2f);
             name.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
             name.setSingleLine(true);
@@ -1419,7 +1419,7 @@ public final class VisionActivity extends AppCompatActivity {
 
             TextView conf = new TextView(this);
             conf.setText(Math.round(t.score * 100) + "% conf" + (t.uncertain ? " ?" : ""));
-            conf.setTextColor(t.uncertain ? Color.parseColor("#FBBF24") : Color.parseColor("#7DD3FC"));
+            conf.setTextColor(t.uncertain ? Color.parseColor("#FBBF24") : Color.parseColor("#6EE7B7"));
             conf.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.2f);
             conf.setTypeface(Typeface.MONOSPACE);
             info.addView(conf);
@@ -1540,7 +1540,7 @@ public final class VisionActivity extends AppCompatActivity {
         boolean next = !paused.get();
         paused.set(next);
         if (scanBarCard != null) scanBarCard.setVisibility(next ? View.GONE : View.VISIBLE);
-        if (reactorView != null) reactorView.setAccent(Color.parseColor(next ? "#F59E0B" : "#22D3EE"), !next);
+        if (reactorView != null) reactorView.setAccent(Color.parseColor(next ? "#F59E0B" : "#10B981"), !next);
         overlayView.updateState(latestTracks, zones, null, config.showTrails, config.showHeatmap, !next);
         updateLivePill(next ? "PAUSED" : "LIVE", next ? "#F59E0B" : "#22C55E",
             next ? "Analysis paused" : resolutionLabel() + " · " + delegateLabel);

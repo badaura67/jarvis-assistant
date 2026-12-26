@@ -1,12 +1,12 @@
 {
   "name": "J.A.R.V.I.S. Mobile AI Assistant",
   "short_name": "J.A.R.V.I.S.",
-  "description": "Voice-first phone AI assistant with Arc Reactor HUD, timers, notes, weather, phone shortcuts, and optional Gemini/OpenAI brain.",
+  "description": "Voice-first phone AI assistant with Obsidian & Liquid Glass UI, Vision HUD, timers, notes, weather, phone shortcuts, and optional Gemini/OpenAI brain.",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#050911",
-  "theme_color": "#0ea5e9",
+  "background_color": "#06070b",
+  "theme_color": "#10b981",
   "icons": [
     {
       "src": "./icon.svg",

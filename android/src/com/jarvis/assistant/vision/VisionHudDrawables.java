@@ -10,7 +10,7 @@ import android.util.AttributeSet;
 import android.view.View;
 
 /**
- * Lightweight hardware-accelerated cyan Arc Reactor emblem & mini animated waveform views
+ * Lightweight hardware-accelerated emerald Obsidian emblem & mini animated waveform views
  * matching the futuristic JARVIS Vision floating HUD aesthetic.
  */
 public final class VisionHudDrawables {
@@ -22,7 +22,7 @@ public final class VisionHudDrawables {
         private final Paint segPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private float angle = 0f;
         private boolean active = true;
-        private int accentColor = Color.parseColor("#22D3EE");
+        private int accentColor = Color.parseColor("#10B981");
 
         public ArcReactorView(Context context) {
             super(context);
@@ -42,10 +42,10 @@ public final class VisionHudDrawables {
             segPaint.setStyle(Paint.Style.STROKE);
             segPaint.setStrokeWidth(4.5f);
             segPaint.setStrokeCap(Paint.Cap.ROUND);
-            segPaint.setColor(Color.parseColor("#38BDF8"));
+            segPaint.setColor(Color.parseColor("#34D399"));
 
             corePaint.setStyle(Paint.Style.FILL);
-            corePaint.setColor(Color.parseColor("#E0F2FE"));
+            corePaint.setColor(Color.parseColor("#F4F4F5"));
         }
 
         public void setAccent(int color, boolean animate) {
@@ -82,7 +82,7 @@ public final class VisionHudDrawables {
             ringPaint.setAlpha(230);
             c.drawCircle(cx, cy, r * 0.44f, ringPaint);
 
-            corePaint.setColor(Color.parseColor("#E0F2FE"));
+            corePaint.setColor(Color.parseColor("#F4F4F5"));
             c.drawCircle(cx, cy, r * 0.24f, corePaint);
 
             if (active) {
@@ -96,7 +96,7 @@ public final class VisionHudDrawables {
         private final Paint barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private float phase = 0f;
         private boolean energized = false;
-        private int barColor = Color.parseColor("#22D3EE");
+        private int barColor = Color.parseColor("#10B981");
 
         public WaveformView(Context context) {
             super(context);

@@ -88,7 +88,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         // Configure WebView safely
         webView = new WebView(this);
-        webView.setBackgroundColor(0xFF050911);
+        webView.setBackgroundColor(0xFF06070B);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);

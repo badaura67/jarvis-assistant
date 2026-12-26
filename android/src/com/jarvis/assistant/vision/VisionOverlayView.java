@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Fullscreen futuristic cyan & electric blue spatial intelligence HUD overlay.
+ * Fullscreen futuristic Obsidian & Liquid Glass emerald spatial intelligence HUD overlay.
  * Properly maps normalized [0..1] camera frame coordinates onto PreviewView FILL_CENTER
  * display coordinates so bounding boxes and trails stay aligned in portrait and landscape
  * without stretching.
@@ -77,13 +77,13 @@ public final class VisionOverlayView extends View {
     private void init() {
         boxPaint.setStyle(Paint.Style.STROKE);
         boxPaint.setStrokeWidth(2.6f);
-        boxPaint.setColor(Color.argb(215, 34, 211, 238));
+        boxPaint.setColor(Color.argb(215, 16, 185, 129));
         boxPaint.setPathEffect(new DashPathEffect(new float[]{14f, 6f}, 0f));
 
         cornerPaint.setStyle(Paint.Style.STROKE);
         cornerPaint.setStrokeWidth(4.5f);
         cornerPaint.setStrokeCap(Paint.Cap.SQUARE);
-        cornerPaint.setColor(Color.parseColor("#22D3EE"));
+        cornerPaint.setColor(Color.parseColor("#10B981"));
 
         uncertainPaint.setStyle(Paint.Style.STROKE);
         uncertainPaint.setStrokeWidth(2.8f);
@@ -92,22 +92,22 @@ public final class VisionOverlayView extends View {
 
         lockPaint.setStyle(Paint.Style.STROKE);
         lockPaint.setStrokeWidth(4f);
-        lockPaint.setColor(Color.parseColor("#38BDF8"));
+        lockPaint.setColor(Color.parseColor("#34D399"));
 
         labelBgPaint.setStyle(Paint.Style.FILL);
-        labelBgPaint.setColor(Color.argb(215, 3, 10, 22));
+        labelBgPaint.setColor(Color.argb(215, 10, 12, 18));
 
-        textPaint.setColor(Color.parseColor("#E0F2FE"));
+        textPaint.setColor(Color.parseColor("#F4F4F5"));
         textPaint.setTextSize(26f);
         textPaint.setFakeBoldText(true);
 
         trailPaint.setStyle(Paint.Style.STROKE);
         trailPaint.setStrokeWidth(3.2f);
         trailPaint.setStrokeCap(Paint.Cap.ROUND);
-        trailPaint.setColor(Color.argb(190, 56, 189, 248));
+        trailPaint.setColor(Color.argb(190, 52, 211, 153));
 
         dotPaint.setStyle(Paint.Style.FILL);
-        dotPaint.setColor(Color.parseColor("#38BDF8"));
+        dotPaint.setColor(Color.parseColor("#34D399"));
 
         zoneFillPaint.setStyle(Paint.Style.FILL);
         zoneStrokePaint.setStyle(Paint.Style.STROKE);
@@ -116,11 +116,11 @@ public final class VisionOverlayView extends View {
 
         hudLinePaint.setStyle(Paint.Style.STROKE);
         hudLinePaint.setStrokeWidth(2.6f);
-        hudLinePaint.setColor(Color.argb(135, 56, 189, 248));
+        hudLinePaint.setColor(Color.argb(135, 52, 211, 153));
 
         scanPaint.setStyle(Paint.Style.STROKE);
         scanPaint.setStrokeWidth(2f);
-        scanPaint.setColor(Color.argb(85, 34, 211, 238));
+        scanPaint.setColor(Color.argb(85, 16, 185, 129));
 
         heatPaint.setStyle(Paint.Style.FILL);
 
@@ -257,7 +257,7 @@ public final class VisionOverlayView extends View {
                     int alpha = Math.min(115, (int) (v * 135f));
                     heatPaint.setColor(v > 0.65f
                         ? Color.argb(alpha, 245, 158, 11)
-                        : Color.argb(alpha, 34, 211, 238));
+                        : Color.argb(alpha, 16, 185, 129));
                     float x0 = tf[2] + c * cw;
                     float y0 = tf[3] + r * ch;
                     canvas.drawRect(x0, y0, x0 + cw, y0 + ch, heatPaint);
@@ -273,8 +273,8 @@ public final class VisionOverlayView extends View {
                 zoneFillPaint.setColor(Color.argb(26, 239, 68, 68));
                 zoneStrokePaint.setColor(Color.argb(195, 248, 113, 113));
             } else {
-                zoneFillPaint.setColor(Color.argb(24, 34, 211, 238));
-                zoneStrokePaint.setColor(Color.argb(180, 56, 189, 248));
+                zoneFillPaint.setColor(Color.argb(24, 16, 185, 129));
+                zoneStrokePaint.setColor(Color.argb(180, 52, 211, 153));
             }
             canvas.drawRect(zr, zoneFillPaint);
             canvas.drawRect(zr, zoneStrokePaint);
@@ -282,7 +282,7 @@ public final class VisionOverlayView extends View {
             float tw = textPaint.measureText(label);
             float th = textPaint.getTextSize() + 8f * density;
             canvas.drawRect(zr.left, zr.top, zr.left + tw + 14f * density, zr.top + th, labelBgPaint);
-            textPaint.setColor(z.restricted ? Color.parseColor("#FCA5A5") : Color.parseColor("#7DD3FC"));
+            textPaint.setColor(z.restricted ? Color.parseColor("#FCA5A5") : Color.parseColor("#6EE7B7"));
             canvas.drawText(label, zr.left + 7f * density, zr.top + th - 6f * density, textPaint);
         }
 
@@ -290,8 +290,8 @@ public final class VisionOverlayView extends View {
         if (drawZoneMode && dragStartX >= 0f) {
             RectF dr = new RectF(Math.min(dragStartX, dragCurX), Math.min(dragStartY, dragCurY),
                 Math.max(dragStartX, dragCurX), Math.max(dragStartY, dragCurY));
-            zoneFillPaint.setColor(Color.argb(42, 56, 189, 248));
-            zoneStrokePaint.setColor(Color.parseColor("#38BDF8"));
+            zoneFillPaint.setColor(Color.argb(42, 52, 211, 153));
+            zoneStrokePaint.setColor(Color.parseColor("#34D399"));
             canvas.drawRect(dr, zoneFillPaint);
             canvas.drawRect(dr, zoneStrokePaint);
         }
@@ -321,11 +321,11 @@ public final class VisionOverlayView extends View {
                     p.lineTo(mapX(pt.x, tf), mapY(pt.y, tf));
                 }
                 trailPaint.setColor(t.id == lockedTrackId
-                    ? Color.argb(235, 56, 189, 248)
-                    : Color.argb(165, 34, 211, 238));
+                    ? Color.argb(235, 52, 211, 153)
+                    : Color.argb(165, 16, 185, 129));
                 canvas.drawPath(p, trailPaint);
                 PointF last = t.trail.get(t.trail.size() - 1);
-                dotPaint.setColor(t.uncertain ? Color.parseColor("#FBBF24") : Color.parseColor("#38BDF8"));
+                dotPaint.setColor(t.uncertain ? Color.parseColor("#FBBF24") : Color.parseColor("#34D399"));
                 canvas.drawCircle(mapX(last.x, tf), mapY(last.y, tf), 4.5f * density, dotPaint);
             }
 
@@ -340,7 +340,7 @@ public final class VisionOverlayView extends View {
 
             // Crisp corner ticks on confident boxes
             if (!t.uncertain || locked) {
-                cornerPaint.setColor(locked ? Color.parseColor("#7DD3FC") : Color.parseColor("#22D3EE"));
+                cornerPaint.setColor(locked ? Color.parseColor("#6EE7B7") : Color.parseColor("#10B981"));
                 float cl = Math.min(br.width(), br.height()) * 0.16f;
                 cl = Math.max(8f * density, Math.min(20f * density, cl));
                 canvas.drawLine(br.left, br.top, br.left + cl, br.top, cornerPaint);
@@ -377,7 +377,7 @@ public final class VisionOverlayView extends View {
                 t.uncertain ? dotPaint : cornerPaint);
             textPaint.setColor(t.uncertain
                 ? Color.parseColor("#FDE68A")
-                : (locked ? Color.parseColor("#7DD3FC") : Color.parseColor("#E0F2FE")));
+                : (locked ? Color.parseColor("#6EE7B7") : Color.parseColor("#F4F4F5")));
             canvas.drawText(caption, lx + padH + 2f, ly - 6f * density, textPaint);
         }
 
