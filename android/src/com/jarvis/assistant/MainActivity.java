@@ -632,6 +632,25 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         }
 
         @JavascriptInterface
+        public void openVision() {
+            mainHandler.post(() -> {
+                Intent i = new Intent(MainActivity.this, com.jarvis.assistant.vision.VisionActivity.class);
+                startActivity(i);
+            });
+        }
+
+        @JavascriptInterface
+        public void handleVisionCommand(String command) {
+            mainHandler.post(() -> {
+                Intent i = new Intent(MainActivity.this, com.jarvis.assistant.vision.VisionActivity.class);
+                if (command != null && !command.trim().isEmpty()) {
+                    i.putExtra(com.jarvis.assistant.vision.VisionActivity.EXTRA_VISION_COMMAND, command.trim());
+                }
+                startActivity(i);
+            });
+        }
+
+        @JavascriptInterface
         public void nativeGetAsync(String reqId, String urlStr) {
             new Thread(() -> doSafeHttp(reqId, "GET", urlStr, null, null, null)).start();
         }

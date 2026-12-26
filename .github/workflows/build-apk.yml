@@ -21,6 +21,11 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Set up Gradle 8.8
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.8'
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
@@ -33,5 +38,5 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: JARVIS-v2.0-apk
+          name: JARVIS-v2.4-vision-apk
           path: JARVIS-v2.0.apk

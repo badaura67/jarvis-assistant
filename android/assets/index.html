@@ -66,6 +66,9 @@
         </div>
       </div>
       <div class="top-actions">
+        <button id="visionBtn" class="intel-btn" type="button" aria-label="Open JARVIS Vision Camera" style="border-color:rgba(34,211,238,0.55);color:#7dd3fc;">
+          <span>VISION</span>
+        </button>
         <button id="intelBtn" class="intel-btn" type="button" aria-label="Daily News Feed">
           <span>Intel</span>
           <span id="intelBadge" class="count-pill hidden">0</span>
@@ -113,12 +116,12 @@
     </section>
 
     <div class="chips-row">
+      <button class="chip" data-cmd="Activate vision">Vision</button>
       <button class="chip" data-cmd="What is quantum computing?">Quantum Q&amp;A</button>
       <button class="chip" data-cmd="Solve 2x + 5 = 15">Algebra</button>
       <button class="chip" data-cmd="Research dark matter">Research</button>
       <button class="chip" data-cmd="Give me my daily briefing">Briefing</button>
       <button class="chip" data-cmd="Weather in Delhi">Weather</button>
-      <button class="chip" data-cmd="Tell me a joke">Wit</button>
     </div>
 
     <main id="chatStream" class="chat-stream"></main>
@@ -1290,6 +1293,18 @@
           state.lastTopic = input.replace(/^(?:tell me more about|elaborate in detail on:|explain simply in plain language:|explain|what is|who is|research|cross[- ]?check)\s*/i, '').replace(/[?!.]+$/, '').slice(0, 120);
         }
 
+        // 0a. JARVIS Vision Voice Commands (CameraX + MediaPipe on-device)
+        if (/\b(?:activate|open|start|launch)\s+(?:jarvis\s+)?vision\b|\banalyze what you see\b|\btrack the (?:moving )?(?:vehicle|car|truck|motorcycle)\b|\balert me when someone enters (?:this|the) zone\b|\bexplain what is happening\b|\bstop camera monitoring\b|\bshutdown camera\b|\bclose vision\b/i.test(l)) {
+          if (hasNative() && window.AndroidJarvis.handleVisionCommand) {
+            window.AndroidJarvis.handleVisionCommand(input);
+            const reply = /stop|shutdown|close/i.test(l)
+              ? `Stopping camera monitoring immediately, ${u}.`
+              : `Activating JARVIS Vision on-device camera intelligence, ${u}.`;
+            return { text: reply, actions: [], confidence: 'known', route: 'vision', tag: 'Vision HUD' };
+          }
+          return { text: `JARVIS Vision uses the native Android CameraX + MediaPipe engine inside the installed APK, ${u}. Tap the VISION button inside the Android app to monitor live camera feeds privately on-device.`, actions: [], confidence: 'known', route: 'vision' };
+        }
+
         // 0. Clarification for vague single-word prompts without prior context
         if (decision.intent === 'clarification') {
           if (l.startsWith('translate')) return { text: `Certainly, ${u}. Which phrase should I translate, and into which language?`, actions: [], confidence: 'known', route: 'clarification' };
@@ -1599,6 +1614,14 @@
       document.querySelectorAll('.chip').forEach((b) => b.onclick = () => handleCommand(b.dataset.cmd));
       syncNowBtn.onclick = () => syncAllNews({ silent: false, announce: true });
       modalRefreshBtn.onclick = () => syncAllNews({ silent: false, announce: false });
+      const visionBtn = el('visionBtn');
+      if (visionBtn) visionBtn.onclick = () => {
+        if (hasNative() && window.AndroidJarvis.openVision) {
+          window.AndroidJarvis.openVision();
+        } else {
+          addMessage('assistant', `JARVIS Vision runs on-device via Android CameraX and MediaPipe inside the JARVIS APK, ${state.userName}. Install the APK on your Android phone to activate live camera intelligence.`, [], false, { confidence: 'known', route: 'vision' });
+        }
+      };
       intelBtn.onclick = () => openIntel(activeIntelCat, 'live');
       closeIntelBtn.onclick = () => intelModal.classList.add('hidden');
       intelModal.onclick = (e) => { if (e.target === intelModal) intelModal.classList.add('hidden'); };
