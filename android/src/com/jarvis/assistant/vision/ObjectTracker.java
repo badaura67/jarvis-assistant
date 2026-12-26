@@ -115,6 +115,7 @@ public final class ObjectTracker {
             TrackedObject t = it.next();
             if (!matchedTrack[idx]) {
                 t.missedFrames++;
+                t.movementStatus = "Leaving";
                 if (t.missedFrames > MAX_MISSED_FRAMES) {
                     out.exitedObjects.add(t);
                     it.remove();
@@ -127,6 +128,7 @@ public final class ObjectTracker {
         for (int di = 0; di < detections.size(); di++) {
             if (matchedDet[di]) continue;
             TrackedObject fresh = new TrackedObject(nextId++, detections.get(di), nowMs);
+            fresh.movementStatus = "Entering";
             tracks.add(fresh);
             out.enteredObjects.add(fresh);
             stampHeatmap(fresh.centerX(), fresh.centerY(), 0.25f);
@@ -177,10 +179,21 @@ public final class ObjectTracker {
         float instSpeed = dist / dtSec;
         t.speedPerSec = t.speedPerSec * 0.55f + instSpeed * 0.45f;
         t.direction = classifyDirection(dx, dy, dist);
+        if (dist >= 0.015f || t.speedPerSec >= 0.045f) {
+            t.movementStatus = "Moving";
+        } else if ((nowMs - t.firstSeenMs) < 1200L) {
+            t.movementStatus = "Entering";
+        } else {
+            t.movementStatus = "Stationary";
+        }
 
         t.trail.add(new PointF(nx, ny));
         while (t.trail.size() > MAX_TRAIL) {
             t.trail.remove(0);
+        }
+        if (!t.trail.isEmpty()) {
+            PointF origin = t.trail.get(0);
+            t.totalDisplacement = (float) Math.hypot(nx - origin.x, ny - origin.y);
         }
 
         stampHeatmap(nx, ny, dist > 0.015f ? 0.45f : 0.18f);

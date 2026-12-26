@@ -8,9 +8,11 @@ from jarvis.vision import (
     Detection,
     VisionTracker,
     Zone,
+    assess_screen_state,
     compute_iou,
     detect_obstruction,
     parse_vision_voice_command,
+    project_fill_center,
 )
 
 
@@ -71,6 +73,16 @@ class TestJarvisVision(unittest.TestCase):
         self.assertEqual(parse_vision_voice_command("Jarvis, explain what is happening"), "analyze_scene")
         self.assertEqual(parse_vision_voice_command("Jarvis, stop camera monitoring"), "stop")
         self.assertIsNone(parse_vision_voice_command("What is quantum computing?"))
+
+    def test_fill_center_and_screen_state(self) -> None:
+        # Center of frame always maps to center of viewport regardless of aspect ratio
+        cx, cy = project_fill_center(0.5, 0.5, 1280, 720, 1080, 2400)
+        self.assertAlmostEqual(cx, 540.0, places=2)
+        self.assertAlmostEqual(cy, 1200.0, places=2)
+
+        self.assertEqual(assess_screen_state([10.0, 12.0, 14.0, 11.0])["state"], "likely_off")
+        self.assertEqual(assess_screen_state([20.0, 140.0, 210.0, 90.0])["state"], "likely_on_or_lit")
+        self.assertEqual(assess_screen_state([38.0, 42.0, 40.0, 39.0])["state"], "unclear")
 
 
 if __name__ == "__main__":

@@ -39,7 +39,9 @@ public final class VisionModels {
         public RectF box; // normalized [0..1]
         public final List<PointF> trail = new ArrayList<>();
         public String direction = "Stationary";
+        public String movementStatus = "Entering"; // Entering | Stationary | Moving | Leaving
         public float speedPerSec = 0f; // normalized units per second
+        public float totalDisplacement = 0f;
         public long firstSeenMs;
         public long lastSeenMs;
         public int missedFrames = 0;
@@ -53,6 +55,7 @@ public final class VisionModels {
             this.box = new RectF(det.box);
             this.firstSeenMs = nowMs;
             this.lastSeenMs = nowMs;
+            this.movementStatus = "Entering";
             this.trail.add(new PointF(det.box.centerX(), det.box.centerY()));
         }
 
@@ -66,6 +69,24 @@ public final class VisionModels {
 
         public float centerY() {
             return box.centerY();
+        }
+
+        public boolean isMoving() {
+            return "Moving".equals(movementStatus) || speedPerSec >= 0.045f;
+        }
+
+        public String directionArrow() {
+            switch (direction) {
+                case "N": return "↑";
+                case "NE": return "↗";
+                case "E": return "→";
+                case "SE": return "↘";
+                case "S": return "↓";
+                case "SW": return "↙";
+                case "W": return "←";
+                case "NW": return "↖";
+                default: return "•";
+            }
         }
 
         public boolean isVehicle() {

@@ -226,3 +226,27 @@ def parse_vision_voice_command(text: str) -> str | None:
     if re.search(r"\b(activate|open|start|launch) (?:jarvis )?vision\b", lower):
         return "activate"
     return None
+
+
+def project_fill_center(nx: float, ny: float, fw: float, fh: float, vw: float, vh: float) -> tuple[float, float]:
+    """Project normalized [0..1] frame coordinates onto PreviewView FILL_CENTER display coordinates."""
+    if fw <= 0 or fh <= 0 or vw <= 0 or vh <= 0:
+        return (nx * vw, ny * vh)
+    scale = max(vw / fw, vh / fh)
+    sw, sh = fw * scale, fh * scale
+    ox, oy = (vw - sw) * 0.5, (vh - sh) * 0.5
+    return (ox + nx * sw, oy + ny * sh)
+
+
+def assess_screen_state(luminance_samples: list[float]) -> dict[str, Any]:
+    """Conservatively estimate whether a detected screen region appears dark/off, bright/on, or unclear."""
+    if not luminance_samples:
+        return {"state": "unclear", "mean": 0.0, "std": 0.0}
+    mean = sum(luminance_samples) / len(luminance_samples)
+    var = sum((x - mean) ** 2 for x in luminance_samples) / len(luminance_samples)
+    std = math.sqrt(max(0.0, var))
+    if mean < 28.0 and std < 18.0:
+        return {"state": "likely_off", "mean": round(mean, 1), "std": round(std, 1)}
+    if mean > 55.0 or std > 34.0:
+        return {"state": "likely_on_or_lit", "mean": round(mean, 1), "std": round(std, 1)}
+    return {"state": "unclear", "mean": round(mean, 1), "std": round(std, 1)}
