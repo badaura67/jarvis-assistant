@@ -370,7 +370,7 @@ public final class VisionActivity extends AppCompatActivity {
         askPanel.setAlpha(0f);
         FrameLayout.LayoutParams apLp = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        apLp.setMargins(dp(12), dp(64), dp(12), dp(78));
+        apLp.setMargins(dp(12), dp(64), dp(12), dp(112));
         root.addView(askPanel, apLp);
 
         setContentView(root);
@@ -589,6 +589,50 @@ public final class VisionActivity extends AppCompatActivity {
     }
 
     private LinearLayout buildBottomFloatingDock() {
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+
+        // Always-visible compact options strip so no Vision control is hidden inside menus
+        HorizontalScrollView optScroll = new HorizontalScrollView(this);
+        optScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout optRow = new LinearLayout(this);
+        optRow.setOrientation(LinearLayout.HORIZONTAL);
+        optRow.setPadding(dp(2), 0, dp(2), dp(6));
+
+        optRow.addView(makeQuickOptionPill("Flip", v -> {
+            config.useFrontCamera = !config.useFrontCamera;
+            tracker.reset();
+            if (hasCameraPermission() && !emergencyStopped.get()) startCamera();
+        }));
+        TextView pausePill = makeQuickOptionPill("Pause", v -> {
+            togglePause();
+            ((TextView) v).setText(paused.get() ? "Resume" : "Pause");
+        });
+        optRow.addView(pausePill);
+        optRow.addView(makeQuickOptionPill("Zone+", v -> {
+            drawZoneMode = !drawZoneMode;
+            overlayView.setDrawZoneMode(drawZoneMode);
+            ((TextView) v).setText(drawZoneMode ? "Drawing..." : "Zone+");
+            if (drawZoneMode) Toast.makeText(this, "Drag on camera feed to draw a restricted zone.", Toast.LENGTH_SHORT).show();
+        }));
+        optRow.addView(makeQuickOptionPill("Clear Zones", v -> {
+            zones.clear();
+            overlayView.invalidate();
+            Toast.makeText(this, "Zones cleared.", Toast.LENGTH_SHORT).show();
+        }));
+        optRow.addView(makeQuickOptionPill("Trails", v -> {
+            config.showTrails = !config.showTrails;
+            ((TextView) v).setText(config.showTrails ? "Trails: ON" : "Trails: OFF");
+        }));
+        optRow.addView(makeQuickOptionPill("Heatmap", v -> {
+            config.showHeatmap = !config.showHeatmap;
+            ((TextView) v).setText(config.showHeatmap ? "Heat: ON" : "Heat: OFF");
+        }));
+        optRow.addView(makeQuickOptionPill("History", v -> showHistoryDialog()));
+        optRow.addView(makeQuickOptionPill("Settings", v -> showSettingsDialog()));
+        optScroll.addView(optRow);
+        outer.addView(optScroll);
+
         LinearLayout dock = new LinearLayout(this);
         dock.setOrientation(LinearLayout.HORIZONTAL);
         dock.setGravity(Gravity.CENTER_VERTICAL);
@@ -604,6 +648,7 @@ public final class VisionActivity extends AppCompatActivity {
         leftGroup.addView(hudBtn);
         leftGroup.addView(makeRoundControl("■", "STOP", "#450A0A", "#FCA5A5", v -> emergencyShutdown()));
         dock.addView(leftGroup);
+        outer.addView(dock);
 
         // Center glowing ASK JARVIS pill + Mic button
         LinearLayout askPill = new LinearLayout(this);
@@ -673,7 +718,23 @@ public final class VisionActivity extends AppCompatActivity {
         shieldCard.addView(shieldTextView);
         dock.addView(shieldCard);
 
-        return dock;
+        return outer;
+    }
+
+    private TextView makeQuickOptionPill(String text, View.OnClickListener onClick) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(Color.parseColor("#E0F2FE"));
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.2f);
+        tv.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        tv.setBackground(glassBg(Color.argb(175, 4, 18, 36), Color.argb(135, 34, 211, 238), 14, 1f));
+        tv.setPadding(dp(9), dp(4), dp(9), dp(4));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(5);
+        tv.setLayoutParams(lp);
+        tv.setOnClickListener(onClick);
+        return tv;
     }
 
     private LinearLayout buildAskJarvisPanel() {
@@ -833,7 +894,7 @@ public final class VisionActivity extends AppCompatActivity {
             askChatScroll.setLayoutParams(sc);
         }
         if (shieldCard != null) {
-            shieldCard.setVisibility(landscape || screenW >= dp(400) ? View.VISIBLE : View.GONE);
+            shieldCard.setVisibility(View.VISIBLE);
         }
     }
 
