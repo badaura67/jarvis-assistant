@@ -272,10 +272,25 @@
   }
 
   // --- Chat ---
+  function formatRichText(raw) {
+    const blocks = [];
+    const tokenized = String(raw ?? '').replace(/```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```/g, (_, _lang, code) => {
+      const idx = blocks.length;
+      blocks.push(`<pre style="margin:8px 0;padding:10px;border-radius:8px;background:#030712;border:1px solid rgba(56,189,248,0.28);overflow-x:auto;font-family:ui-monospace,monospace;font-size:12px;color:#e2e8f0;white-space:pre;"><code>${esc(code.replace(/\n$/, ''))}</code></pre>`);
+      return `\u0000CODE_${idx}\u0000`;
+    });
+    let html = esc(tokenized)
+      .replace(/`([^`\n]+)`/g, (_, c) => `<code style="background:rgba(15,23,42,0.8);padding:1px 4px;border-radius:4px;color:#7dd3fc;">${c}</code>`)
+      .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\n/g, '<br/>');
+    blocks.forEach((b, i) => { html = html.replace(`\u0000CODE_${i}\u0000`, b); });
+    return html;
+  }
+
   function appendMsg(role, text, meta = '') {
     const div = document.createElement('div');
     div.className = `msg ${role}`;
-    div.innerHTML = `<div>${esc(text)}</div>${meta ? `<div class="meta">${esc(meta)}</div>` : ''}`;
+    div.innerHTML = `<div>${role === 'assistant' ? formatRichText(text) : esc(text).replace(/\n/g, '<br/>')}</div>${meta ? `<div class="meta">${esc(meta)}</div>` : ''}`;
     el('chatLog').appendChild(div);
     el('chatLog').scrollTop = el('chatLog').scrollHeight;
   }
@@ -288,8 +303,13 @@
     try {
       const res = await api('/api/chat', { method: 'POST', body: JSON.stringify({ message: text }) });
       const steps = res.plan?.steps?.length || 0;
-      const meta = `${res.provider || 'local'} · ${steps} step(s)` + (res.warnings?.length ? ` · ⚠ ${res.warnings[0]}` : '');
-      appendMsg('assistant', res.reply, meta);
+      const parts = [];
+      if (res.confidence_label) parts.push(res.confidence_label);
+      if (res.route) parts.push(res.route.replace('_', ' '));
+      if (steps) parts.push(`${steps} step(s)`);
+      if (res.sources?.length) parts.push(`Sources: ${res.sources.map((s) => s.source).filter(Boolean).join(', ')}`);
+      if (res.warnings?.length) parts.push(`⚠ ${res.warnings[0]}`);
+      appendMsg('assistant', res.reply, parts.join(' · '));
       if (spoken) speak(res.reply);
       else setOrb(wakeEnabled ? 'wake' : 'idle', 'Standing by.');
       loadStatus();

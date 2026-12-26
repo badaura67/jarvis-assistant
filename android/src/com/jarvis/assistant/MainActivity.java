@@ -638,28 +638,72 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         @JavascriptInterface
         public void callAiAsync(String reqId, String providerId, String systemPrompt, String userPrompt) {
+            callAiAsyncWithHistory(reqId, providerId, systemPrompt, userPrompt, "[]");
+        }
+
+        @JavascriptInterface
+        public void callAiAsyncWithHistory(String reqId, String providerId, String systemPrompt, String userPrompt, String historyJson) {
             new Thread(() -> {
                 try {
                     String pid = providerId == null ? "" : providerId.toLowerCase(Locale.ROOT).trim();
                     String key = prefs != null ? prefs.getString("ai_key_" + pid, "").trim() : "";
+                    org.json.JSONArray history = new org.json.JSONArray();
+                    if (historyJson != null && !historyJson.trim().isEmpty()) {
+                        try {
+                            org.json.JSONArray parsed = new org.json.JSONArray(historyJson);
+                            int start = Math.max(0, parsed.length() - 8);
+                            for (int i = start; i < parsed.length(); i++) {
+                                JSONObject item = parsed.optJSONObject(i);
+                                if (item == null) continue;
+                                String r = item.optString("role", "").toLowerCase(Locale.ROOT);
+                                String c = item.optString("content", "").trim();
+                                if (c.isEmpty() || (!"user".equals(r) && !"assistant".equals(r))) continue;
+                                if (c.length() > 1400) c = c.substring(0, 1400);
+                                history.put(new JSONObject().put("role", r).put("content", c));
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }
 
                     if ("gemini".equals(pid)) {
                         if (key.isEmpty()) { emitHttp(reqId, false, 401, "Gemini key not set"); return; }
                         JSONObject sys = new JSONObject().put("parts", new org.json.JSONArray().put(new JSONObject().put("text", systemPrompt)));
-                        JSONObject user = new JSONObject().put("role", "user").put("parts", new org.json.JSONArray().put(new JSONObject().put("text", userPrompt)));
-                        JSONObject body = new JSONObject().put("systemInstruction", sys).put("contents", new org.json.JSONArray().put(user));
+                        org.json.JSONArray contents = new org.json.JSONArray();
+                        for (int i = 0; i < history.length(); i++) {
+                            JSONObject h = history.getJSONObject(i);
+                            String gr = "assistant".equals(h.getString("role")) ? "model" : "user";
+                            contents.put(new JSONObject().put("role", gr).put("parts", new org.json.JSONArray().put(new JSONObject().put("text", h.getString("content")))));
+                        }
+                        contents.put(new JSONObject().put("role", "user").put("parts", new org.json.JSONArray().put(new JSONObject().put("text", userPrompt))));
+                        JSONObject body = new JSONObject()
+                            .put("systemInstruction", sys)
+                            .put("contents", contents)
+                            .put("generationConfig", new JSONObject().put("maxOutputTokens", 768));
                         JSONObject hdrs = new JSONObject().put("x-goog-api-key", key);
                         doSafeHttp(reqId, "POST", "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent", hdrs, body.toString(), "gemini");
                         return;
                     }
                     if ("claude".equals(pid)) {
                         if (key.isEmpty()) { emitHttp(reqId, false, 401, "Claude key not set"); return; }
-                        JSONObject user = new JSONObject().put("role", "user").put("content", userPrompt);
+                        org.json.JSONArray messages = new org.json.JSONArray();
+                        String prevRole = "";
+                        for (int i = 0; i < history.length(); i++) {
+                            JSONObject h = history.getJSONObject(i);
+                            String r = h.getString("role");
+                            if (messages.length() == 0 && !"user".equals(r)) continue;
+                            if (r.equals(prevRole)) continue;
+                            messages.put(new JSONObject().put("role", r).put("content", h.getString("content")));
+                            prevRole = r;
+                        }
+                        if ("user".equals(prevRole) && messages.length() > 0) {
+                            messages.remove(messages.length() - 1);
+                        }
+                        messages.put(new JSONObject().put("role", "user").put("content", userPrompt));
                         JSONObject body = new JSONObject()
                             .put("model", "claude-sonnet-5-5")
-                            .put("max_tokens", 360)
+                            .put("max_tokens", 768)
                             .put("system", systemPrompt)
-                            .put("messages", new org.json.JSONArray().put(user));
+                            .put("messages", messages);
                         JSONObject hdrs = new JSONObject()
                             .put("x-api-key", key)
                             .put("anthropic-version", "2026-10-21");
@@ -705,9 +749,12 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                     }
                     if (!key.isEmpty()) hdrs.put("Authorization", "Bearer " + key);
                     org.json.JSONArray msgs = new org.json.JSONArray()
-                        .put(new JSONObject().put("role", "system").put("content", systemPrompt))
-                        .put(new JSONObject().put("role", "user").put("content", userPrompt));
-                    JSONObject body = new JSONObject().put("model", model).put("messages", msgs).put("max_tokens", 360);
+                        .put(new JSONObject().put("role", "system").put("content", systemPrompt));
+                    for (int i = 0; i < history.length(); i++) {
+                        msgs.put(history.getJSONObject(i));
+                    }
+                    msgs.put(new JSONObject().put("role", "user").put("content", userPrompt));
+                    JSONObject body = new JSONObject().put("model", model).put("messages", msgs).put("max_tokens", 768);
                     doSafeHttp(reqId, "POST", url, hdrs, body.toString(), "openai_compat");
                 } catch (Exception e) {
                     emitHttp(reqId, false, 0, e.getMessage() == null ? "AI error" : e.getMessage());
@@ -749,8 +796,8 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             conn.setRequestMethod(method);
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(20000);
-            conn.setRequestProperty("User-Agent", "JARVIS-Android/2.2");
-            conn.setRequestProperty("Accept", "application/json");
+            conn.setRequestProperty("User-Agent", "JARVIS-Android/2.3");
+            conn.setRequestProperty("Accept", "application/json, application/xml, text/xml, */*");
             if (extraHeaders != null) {
                 Iterator<String> keys = extraHeaders.keys();
                 while (keys.hasNext()) {

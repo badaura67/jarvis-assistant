@@ -116,8 +116,10 @@ class TestMultiAIAndAutonomousBrain(unittest.TestCase):
             self.detector, self.failsafe, net_isolated, self.audit,
         )
         res = b.process("zxqwy nonexistent mystery task")
-        self.assertIn("I tried to solve", res["reply"])
+        self.assertIn("cannot give a verified answer", res["reply"])
+        self.assertEqual(res["confidence"], "uncertain")
         self.assertIn("isolated", res["reply"].lower())
+        self.assertNotIn("open chatgpt", res["reply"].lower())
 
 
 if __name__ == "__main__":
