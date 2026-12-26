@@ -203,21 +203,35 @@
             </select>
           </div>
           <div class="field">
-            <label for="voiceSelect">Speech Voice (auto-picks UK male)</label>
-            <select id="voiceSelect"><option value="">Auto (Best British J.A.R.V.I.S. Match)</option></select>
+            <label for="elVoiceSelect">ElevenLabs Deep Male Voice</label>
+            <select id="elVoiceSelect">
+              <option value="onwK4e9ZLuTAKqWW03F9">Daniel — Deep British (J.A.R.V.I.S.)</option>
+              <option value="JBFqnCBsd6RMkjVDRZzb">George — Warm British Baritone</option>
+              <option value="pNInz6obpgDQGcFmaJgB">Adam — Deep Bass-Baritone</option>
+              <option value="nPczCjzI2devNBz1zQrb">Brian — Deep Resonant Narrator</option>
+              <option value="N2lVS1w4EtoT3dr4eOWO">Callum — Deep Intense Male</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="elApiKeyInput">ElevenLabs API Key <span id="elKeyStatus" style="color:var(--muted);font-weight:400;">(optional — stored privately on phone)</span></label>
+            <input id="elApiKeyInput" type="password" placeholder="Leave blank to use deep device male voice" />
+          </div>
+          <div class="field">
+            <label for="voiceSelect">Fallback Device Male Voice</label>
+            <select id="voiceSelect"><option value="">Auto (Best Deep British Male Match)</option></select>
           </div>
           <div class="two-col">
             <div class="field">
-              <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><label for="voiceRate" style="margin:0;">Speed</label><span id="voiceRateVal" style="font-family:monospace;color:var(--muted);">0.96x</span></div>
-              <input id="voiceRate" type="range" min="0.75" max="1.35" step="0.02" value="0.96" />
+              <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><label for="voiceRate" style="margin:0;">Speed</label><span id="voiceRateVal" style="font-family:monospace;color:var(--muted);">0.92x</span></div>
+              <input id="voiceRate" type="range" min="0.70" max="1.30" step="0.02" value="0.92" />
             </div>
             <div class="field">
-              <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><label for="voicePitch" style="margin:0;">Pitch</label><span id="voicePitchVal" style="font-family:monospace;color:var(--muted);">0.90</span></div>
-              <input id="voicePitch" type="range" min="0.75" max="1.15" step="0.02" value="0.90" />
+              <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><label for="voicePitch" style="margin:0;">Pitch (lower = deeper)</label><span id="voicePitchVal" style="font-family:monospace;color:var(--muted);">0.76</span></div>
+              <input id="voicePitch" type="range" min="0.60" max="1.15" step="0.02" value="0.76" />
             </div>
           </div>
           <div style="display:flex;justify-content:flex-end;">
-            <button id="settingsTestVoiceBtn" class="btn" type="button">Preview Jarvis Voice</button>
+            <button id="settingsTestVoiceBtn" class="btn" type="button">Preview Deep Voice</button>
           </div>
           <div class="field">
             <label for="userNameInput">How should Jarvis address you?</label>
@@ -266,9 +280,10 @@
       }
       const hasNative = () => !!(window.AndroidJarvis && window.AndroidJarvis.isAvailable && window.AndroidJarvis.isAvailable());
 
-      const STORAGE_KEY = 'jarvis_pwa_state_v3';
+      const STORAGE_KEY = 'jarvis_pwa_state_v4';
       const defaultState = {
-        userName: 'sir', persona: 'classic', voiceURI: '', voiceRate: 0.96, voicePitch: 0.90, muted: false,
+        userName: 'sir', persona: 'classic', voiceURI: '', voiceRate: 0.92, voicePitch: 0.76, muted: false,
+        elVoiceId: 'onwK4e9ZLuTAKqWW03F9',
         provider: 'local', apiKey: '', updateIntervalHours: 24, customFeeds: [],
         lastIntelDate: '', lastIntelTimestamp: 0, lastSourcesOk: 0, intelFeed: [], dailyHistory: [],
         notes: [{ id: 'n1', text: 'Tap Live "Hey Jarvis" to talk hands-free anytime.', createdAt: Date.now() }],
@@ -681,11 +696,31 @@
 
       if ('getBattery' in navigator) navigator.getBattery().then((b) => { batteryLevel = Math.round(b.level * 100); batteryCharging = b.charging; }).catch(() => {});
 
-      orbBtn.onclick = () => { if (isSpeaking) { speechSynthesis.cancel(); isSpeaking = false; setStatus(wakeEnabled ? 'standby_wake' : 'idle', 'Standing by.'); return; } oneShotListen(); };
+      const elVoiceSelect = el('elVoiceSelect'), elApiKeyInput = el('elApiKeyInput'), elKeyStatus = el('elKeyStatus');
+      orbBtn.onclick = () => {
+        if (isSpeaking) {
+          if (hasNative()) { try { window.AndroidJarvis.stopSpeaking(); } catch {} }
+          if ('speechSynthesis' in window) speechSynthesis.cancel();
+          isSpeaking = false; setStatus(wakeEnabled ? 'standby_wake' : 'idle', 'Standing by.'); return;
+        }
+        oneShotListen();
+      };
       micBtn.onclick = oneShotListen;
       wakeToggleBtn.onclick = toggleWake;
       voiceTestBtn.onclick = () => speak(personaReply('sample'));
-      settingsTestVoiceBtn.onclick = () => { state.persona = voicePersona.value; state.voiceURI = voiceSelect.value; state.voiceRate = +voiceRate.value; state.voicePitch = +voicePitch.value; speak(personaReply('sample')); };
+      settingsTestVoiceBtn.onclick = () => {
+        state.persona = voicePersona.value; state.voiceURI = voiceSelect.value;
+        state.voiceRate = +voiceRate.value; state.voicePitch = +voicePitch.value;
+        state.elVoiceId = elVoiceSelect.value;
+        if (hasNative()) {
+          if (elApiKeyInput.value.trim()) {
+            window.AndroidJarvis.setElevenLabsConfig(elApiKeyInput.value.trim(), elVoiceSelect.value);
+          } else {
+            window.AndroidJarvis.setElevenLabsVoiceId(elVoiceSelect.value);
+          }
+        }
+        speak(personaReply('sample'));
+      };
       cmdForm.onsubmit = (e) => { e.preventDefault(); handleCommand(cmdInput.value); };
       document.querySelectorAll('.chip').forEach((b) => b.onclick = () => handleCommand(b.dataset.cmd));
       syncNowBtn.onclick = () => syncAllNews({ silent: false, announce: true });
@@ -697,7 +732,15 @@
       tabArchive.onclick = () => openIntel(activeIntelCat, 'archive');
       document.querySelectorAll('.cat-pill').forEach((b) => b.onclick = () => openIntel(b.dataset.cat, 'live'));
       speakDigestBtn.onclick = () => { const l = (activeIntelCat === 'All' ? state.intelFeed : state.intelFeed.filter((x) => x.category === activeIntelCat)).slice(0, 5); speak(l.length ? l.map((x, i) => `Number ${i + 1}: ${x.title}, via ${x.source}.`).join(' ') : 'No stories loaded yet.'); };
-      muteBtn.onclick = () => { state.muted = !state.muted; if (state.muted && 'speechSynthesis' in window) { speechSynthesis.cancel(); isSpeaking = false; } saveState(); muteIconOn.classList.toggle('hidden', state.muted); muteIconOff.classList.toggle('hidden', !state.muted); };
+      muteBtn.onclick = () => {
+        state.muted = !state.muted;
+        if (state.muted) {
+          if (hasNative()) { try { window.AndroidJarvis.stopSpeaking(); } catch {} }
+          if ('speechSynthesis' in window) speechSynthesis.cancel();
+          isSpeaking = false;
+        }
+        saveState(); muteIconOn.classList.toggle('hidden', state.muted); muteIconOff.classList.toggle('hidden', !state.muted);
+      };
       drawerBtn.onclick = () => drawerModal.classList.remove('hidden');
       closeDrawerBtn.onclick = () => drawerModal.classList.add('hidden');
       addNoteForm.onsubmit = (e) => { e.preventDefault(); const v = newNoteInput.value.trim(); if (!v) return; state.notes.unshift({ id: 'n' + Date.now(), text: v, createdAt: Date.now() }); newNoteInput.value = ''; saveState(); renderLists(); };
@@ -705,6 +748,11 @@
       quickTimerBtn.onclick = () => { startTimer(300, '5m Timer'); drawerModal.classList.add('hidden'); };
       settingsBtn.onclick = () => {
         populateVoices(); voicePersona.value = state.persona || 'classic'; voiceSelect.value = state.voiceURI || '';
+        elVoiceSelect.value = (hasNative() ? window.AndroidJarvis.getElevenLabsVoiceId() : state.elVoiceId) || 'onwK4e9ZLuTAKqWW03F9';
+        elApiKeyInput.value = '';
+        elKeyStatus.textContent = hasNative() && window.AndroidJarvis.isElevenLabsConfigured()
+          ? '(Saved securely on phone — leave blank to keep)'
+          : '(optional — leave blank for deep device male voice)';
         voiceRate.value = String(state.voiceRate); voiceRateVal.textContent = `${state.voiceRate}x`;
         voicePitch.value = String(state.voicePitch); voicePitchVal.textContent = `${state.voicePitch}`;
         userNameInput.value = state.userName; updateInterval.value = String(state.updateIntervalHours);
@@ -718,10 +766,14 @@
       closeSettingsBtn.onclick = () => settingsModal.classList.add('hidden');
       saveSettingsBtn.onclick = () => {
         state.persona = voicePersona.value; state.voiceURI = voiceSelect.value; state.voiceRate = +voiceRate.value; state.voicePitch = +voicePitch.value;
+        state.elVoiceId = elVoiceSelect.value;
+        if (hasNative() && elApiKeyInput.value.trim()) {
+          window.AndroidJarvis.setElevenLabsConfig(elApiKeyInput.value.trim(), elVoiceSelect.value);
+        }
         state.userName = userNameInput.value.trim() || 'sir'; state.updateIntervalHours = +updateInterval.value;
         state.customFeeds = customFeedsInput.value.split('\n').map((s) => s.trim()).filter(Boolean);
         state.provider = aiProvider.value; state.apiKey = apiKeyInput.value.trim();
-        saveState(); updateSyncStrip(); settingsModal.classList.add('hidden'); speak(`Configuration updated, ${state.userName}.`);
+        saveState(); updateSyncStrip(); settingsModal.classList.add('hidden'); speak(`Deep voice configuration updated, ${state.userName}.`);
       };
       clearChatBtn.onclick = () => { state.messages = []; saveState(); chatStream.innerHTML = ''; settingsModal.classList.add('hidden'); };
 

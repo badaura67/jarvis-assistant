@@ -42,9 +42,17 @@ from jarvis.security import (
     PermissionManager,
 )
 from jarvis.upgrade import SecurityCoreProtectedError, SelfUpgradeEngine
+from jarvis.voice import ElevenLabsVoiceService
 
 
 # --- Request Schemas ---
+class VoiceSpeakRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=900)
+    voice_id: str | None = None
+
+
+class VoiceSelectRequest(BaseModel):
+    voice_id: str = Field(min_length=10, max_length=40)
 class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=256)
 
@@ -151,6 +159,7 @@ class JarvisRuntime:
         self.browser = UniversalBrowserAgent(self.permissions, self.network, self.detector, self.scanner, self.failsafe, self.audit)
         self.apps = AppControlManager(self.permissions, self.memory, self.network, self.failsafe, self.audit)
         self.intel = NewsIntelService(self.config.data_dir, self.permissions, self.network, self.detector, self.audit)
+        self.voice = ElevenLabsVoiceService(self.config, self.network, self.failsafe, self.audit)
         self.upgrade = SelfUpgradeEngine(
             self.config.base_dir,
             self.config.data_dir,
@@ -418,6 +427,31 @@ def create_app(config: JarvisConfig | None = None) -> FastAPI:
     @app.post("/api/upgrades/backup")
     def manual_backup(_session: dict = Depends(require_owner)) -> dict[str, Any]:
         return rt.upgrade.create_backup(label="manual_owner_backup")
+
+    # --- ElevenLabs Deep Male Voice Engine (backend-only key) ---
+    @app.get("/api/voice/config")
+    def voice_config(_session: dict = Depends(require_owner)) -> dict[str, Any]:
+        return rt.voice.public_config()
+
+    @app.post("/api/voice/select")
+    def voice_select(body: VoiceSelectRequest, _session: dict = Depends(require_owner)) -> dict[str, Any]:
+        try:
+            return rt.voice.set_voice(body.voice_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/voice/speak")
+    def voice_speak(body: VoiceSpeakRequest, _session: dict = Depends(require_owner)) -> Response:
+        rt.failsafe.ensure_operational()
+        if not rt.voice.is_configured():
+            raise HTTPException(status_code=503, detail="ELEVENLABS_API_KEY not configured on server; use deep device voice fallback.")
+        try:
+            audio = rt.voice.synthesize(body.text, voice_id=body.voice_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        return Response(content=audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
 
     # --- Serve Futuristic Holographic Dashboard ---
     if rt.config.static_dir.is_dir():

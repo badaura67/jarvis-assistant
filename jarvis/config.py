@@ -68,6 +68,14 @@ class JarvisConfig:
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
 
+    # ElevenLabs Deep Male Voice (backend-only — NEVER exposed to frontend!)
+    elevenlabs_api_key: str = ""
+    elevenlabs_voice_id: str = "onwK4e9ZLuTAKqWW03F9"  # Daniel (deep authoritative British male)
+    elevenlabs_model_id: str = "eleven_turbo_v2_5"
+    elevenlabs_stability: float = 0.62
+    elevenlabs_similarity: float = 0.82
+    elevenlabs_style: float = 0.18
+
     allow_network: bool = True
     allow_private_ips: bool = False
     max_download_bytes: int = 10 * 1024 * 1024
@@ -99,6 +107,13 @@ class JarvisConfig:
         self.openai_api_key = os.environ.get("OPENAI_API_KEY", self.openai_api_key)
         self.openai_model = os.environ.get("OPENAI_MODEL", self.openai_model)
 
+        self.elevenlabs_api_key = os.environ.get("ELEVENLABS_API_KEY", self.elevenlabs_api_key)
+        self.elevenlabs_voice_id = os.environ.get("ELEVENLABS_VOICE_ID", self.elevenlabs_voice_id)
+        self.elevenlabs_model_id = os.environ.get("ELEVENLABS_MODEL_ID", self.elevenlabs_model_id)
+        self.elevenlabs_stability = float(os.environ.get("ELEVENLABS_STABILITY", str(self.elevenlabs_stability)))
+        self.elevenlabs_similarity = float(os.environ.get("ELEVENLABS_SIMILARITY", str(self.elevenlabs_similarity)))
+        self.elevenlabs_style = float(os.environ.get("ELEVENLABS_STYLE", str(self.elevenlabs_style)))
+
         self.allow_network = _parse_bool(os.environ.get("JARVIS_ALLOW_NETWORK"), self.allow_network)
         self.allow_private_ips = _parse_bool(os.environ.get("JARVIS_ALLOW_PRIVATE_IPS"), self.allow_private_ips)
         self.max_download_bytes = int(os.environ.get("JARVIS_MAX_DOWNLOAD_BYTES", str(self.max_download_bytes)))
@@ -119,6 +134,8 @@ class JarvisConfig:
             "llm_provider": self.llm_provider,
             "gemini_configured": bool(self.gemini_api_key),
             "openai_configured": bool(self.openai_api_key),
+            "elevenlabs_configured": bool(self.elevenlabs_api_key),
+            "elevenlabs_voice_id": self.elevenlabs_voice_id,
             "allow_network": self.allow_network,
             "allow_private_ips": self.allow_private_ips,
             "max_download_bytes": self.max_download_bytes,

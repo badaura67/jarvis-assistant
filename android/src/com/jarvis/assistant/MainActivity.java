@@ -4,7 +4,10 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Bundle;
@@ -15,6 +18,7 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -25,8 +29,18 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Native Android shell for J.A.R.V.I.S.
@@ -35,9 +49,15 @@ import java.util.Locale;
  */
 public class MainActivity extends Activity implements TextToSpeech.OnInitListener {
     private static final int REQ_RECORD_AUDIO = 4201;
+    private static final String PREFS_NAME = "jarvis_voice_prefs";
+    private static final String KEY_EL_API = "elevenlabs_api_key";
+    private static final String KEY_EL_VOICE = "elevenlabs_voice_id";
+    private static final String DEFAULT_EL_VOICE = "onwK4e9ZLuTAKqWW03F9"; // Daniel (deep British male)
 
     private WebView webView;
     private TextToSpeech tts;
+    private MediaPlayer mediaPlayer;
+    private SharedPreferences prefs;
     private boolean ttsReady = false;
     private SpeechRecognizer speechRecognizer;
     private Intent recognizerIntent;
@@ -49,9 +69,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         mainHandler = new Handler(Looper.getMainLooper());
+        prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        // Initialize native Android TTS (prefer UK English voice for J.A.R.V.I.S.)
+        // Initialize native Android TTS (prefer deep male UK English voice for J.A.R.V.I.S.)
         tts = new TextToSpeech(this, this);
 
         // Configure WebView safely
@@ -104,6 +125,145 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         webView.loadUrl("file:///android_asset/index.html");
     }
 
+    private void selectDeepMaleVoice() {
+        try {
+            Set<Voice> voices = tts.getVoices();
+            if (voices == null || voices.isEmpty()) {
+                return;
+            }
+            Voice best = null;
+            int bestScore = -1;
+            for (Voice v : voices) {
+                if (v == null || v.getLocale() == null) continue;
+                String lang = v.getLocale().toLanguageTag().toLowerCase(Locale.ROOT);
+                String name = v.getName().toLowerCase(Locale.ROOT);
+                if (!lang.startsWith("en")) continue;
+
+                int score = 0;
+                if (lang.startsWith("en-gb")) score += 40;
+                else if (lang.startsWith("en-us") || lang.startsWith("en-au") || lang.startsWith("en-in")) score += 15;
+
+                // Strong preference for known Android Google TTS male voice IDs
+                if (name.contains("rjs") || name.contains("gbd") || name.contains("gbb")
+                        || name.contains("male") || name.contains("daniel")
+                        || name.contains("george") || name.contains("adam")
+                        || name.contains("brian") || name.contains("tpd")
+                        || name.contains("iom") || name.contains("end")) {
+                    score += 50;
+                }
+                // Strongly avoid known female voice IDs
+                if (name.contains("female") || name.contains("gba") || name.contains("gbc")
+                        || name.contains("sfg") || name.contains("fis") || name.contains("tpc")
+                        || name.contains("samantha") || name.contains("kate") || name.contains("hazel")) {
+                    score -= 60;
+                }
+                if (!v.isNetworkConnectionRequired()) score += 5;
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = v;
+                }
+            }
+            if (best != null && bestScore > 0) {
+                tts.setVoice(best);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void stopMediaPlayer() {
+        if (mediaPlayer != null) {
+            try {
+                if (mediaPlayer.isPlaying()) mediaPlayer.stop();
+                mediaPlayer.release();
+            } catch (Exception ignored) {
+            }
+            mediaPlayer = null;
+        }
+    }
+
+    private boolean synthesizeAndPlayElevenLabs(String text, String apiKey, String voiceId) {
+        HttpURLConnection conn = null;
+        try {
+            String safeVoice = (voiceId == null || voiceId.trim().isEmpty()) ? DEFAULT_EL_VOICE : voiceId.trim();
+            if (!safeVoice.matches("^[A-Za-z0-9]{10,40}$")) {
+                return false;
+            }
+            URL url = new URL("https://api.elevenlabs.io/v1/text-to-speech/" + safeVoice + "?output_format=mp3_44100_128");
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST");
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(20000);
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setRequestProperty("Accept", "audio/mpeg");
+            conn.setRequestProperty("xi-api-key", apiKey.trim());
+
+            JSONObject settingsObj = new JSONObject();
+            settingsObj.put("stability", 0.62);
+            settingsObj.put("similarity_boost", 0.82);
+            settingsObj.put("style", 0.18);
+            settingsObj.put("use_speaker_boost", true);
+
+            JSONObject body = new JSONObject();
+            body.put("text", text.length() > 800 ? text.substring(0, 800) : text);
+            body.put("model_id", "eleven_turbo_v2_5");
+            body.put("voice_settings", settingsObj);
+
+            byte[] outBytes = body.toString().getBytes(StandardCharsets.UTF_8);
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(outBytes);
+            }
+
+            if (conn.getResponseCode() != 200) {
+                return false;
+            }
+
+            File tempMp3 = new File(getCacheDir(), "jarvis_tts.mp3");
+            try (InputStream is = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(tempMp3)) {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = is.read(buf)) != -1) {
+                    fos.write(buf, 0, n);
+                }
+            }
+
+            mainHandler.post(() -> {
+                try {
+                    stopMediaPlayer();
+                    mediaPlayer = new MediaPlayer();
+                    mediaPlayer.setAudioAttributes(new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build());
+                    mediaPlayer.setDataSource(tempMp3.getAbsolutePath());
+                    mediaPlayer.setOnPreparedListener(mp -> {
+                        emitJs("window.__jarvisNativeEvent && window.__jarvisNativeEvent('tts_start', '')");
+                        mp.start();
+                    });
+                    mediaPlayer.setOnCompletionListener(mp -> {
+                        stopMediaPlayer();
+                        emitJs("window.__jarvisNativeEvent && window.__jarvisNativeEvent('tts_end', '')");
+                    });
+                    mediaPlayer.setOnErrorListener((mp, what, extra) -> {
+                        stopMediaPlayer();
+                        emitJs("window.__jarvisNativeEvent && window.__jarvisNativeEvent('tts_end', '')");
+                        return true;
+                    });
+                    mediaPlayer.prepareAsync();
+                } catch (Exception e) {
+                    stopMediaPlayer();
+                    emitJs("window.__jarvisNativeEvent && window.__jarvisNativeEvent('tts_end', '')");
+                }
+            });
+            return true;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
     @Override
     public void onInit(int status) {
         if (status == TextToSpeech.SUCCESS) {
@@ -111,8 +271,9 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
                 tts.setLanguage(Locale.getDefault());
             }
-            tts.setSpeechRate(0.96f);
-            tts.setPitch(0.90f);
+            selectDeepMaleVoice();
+            tts.setSpeechRate(0.92f);
+            tts.setPitch(0.76f); // Deep resonant male pitch
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override
                 public void onStart(String utteranceId) {
@@ -268,6 +429,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     @Override
     protected void onDestroy() {
         continuousListening = false;
+        stopMediaPlayer();
         if (speechRecognizer != null) {
             speechRecognizer.destroy();
             speechRecognizer = null;
@@ -292,21 +454,66 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         }
 
         @JavascriptInterface
+        public void setElevenLabsConfig(String apiKey, String voiceId) {
+            if (prefs == null) return;
+            String cleanKey = apiKey == null ? "" : apiKey.trim();
+            String cleanVoice = (voiceId == null || voiceId.trim().isEmpty()) ? DEFAULT_EL_VOICE : voiceId.trim();
+            prefs.edit()
+                .putString(KEY_EL_API, cleanKey)
+                .putString(KEY_EL_VOICE, cleanVoice)
+                .apply();
+        }
+
+        @JavascriptInterface
+        public void setElevenLabsVoiceId(String voiceId) {
+            if (prefs == null) return;
+            String cleanVoice = (voiceId == null || voiceId.trim().isEmpty()) ? DEFAULT_EL_VOICE : voiceId.trim();
+            prefs.edit().putString(KEY_EL_VOICE, cleanVoice).apply();
+        }
+
+        @JavascriptInterface
+        public boolean isElevenLabsConfigured() {
+            return prefs != null && !prefs.getString(KEY_EL_API, "").trim().isEmpty();
+        }
+
+        @JavascriptInterface
+        public String getElevenLabsVoiceId() {
+            return prefs != null ? prefs.getString(KEY_EL_VOICE, DEFAULT_EL_VOICE) : DEFAULT_EL_VOICE;
+        }
+
+        @JavascriptInterface
         public void speak(String text, float rate, float pitch) {
-            mainHandler.post(() -> {
-                if (ttsReady && tts != null) {
-                    tts.setSpeechRate(Math.max(0.5f, Math.min(1.6f, rate)));
-                    tts.setPitch(Math.max(0.6f, Math.min(1.4f, pitch)));
-                    tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_" + System.currentTimeMillis());
-                } else {
-                    emitJs("window.__jarvisNativeEvent && window.__jarvisNativeEvent('tts_end', '')");
-                }
-            });
+            final String apiKey = prefs != null ? prefs.getString(KEY_EL_API, "").trim() : "";
+            final String voiceId = prefs != null ? prefs.getString(KEY_EL_VOICE, DEFAULT_EL_VOICE) : DEFAULT_EL_VOICE;
+
+            if (!apiKey.isEmpty()) {
+                new Thread(() -> {
+                    boolean ok = synthesizeAndPlayElevenLabs(text, apiKey, voiceId);
+                    if (!ok) {
+                        mainHandler.post(() -> speakLocalDeepMale(text, rate, pitch));
+                    }
+                }).start();
+                return;
+            }
+            mainHandler.post(() -> speakLocalDeepMale(text, rate, pitch));
+        }
+
+        private void speakLocalDeepMale(String text, float rate, float pitch) {
+            stopMediaPlayer();
+            if (ttsReady && tts != null) {
+                selectDeepMaleVoice();
+                tts.setSpeechRate(Math.max(0.5f, Math.min(1.4f, rate)));
+                tts.setPitch(Math.max(0.55f, Math.min(1.2f, pitch)));
+                tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_" + System.currentTimeMillis());
+            } else {
+                emitJs("window.__jarvisNativeEvent && window.__jarvisNativeEvent('tts_end', '')");
+            }
         }
 
         @JavascriptInterface
         public void stopSpeaking() {
             mainHandler.post(() -> {
+                stopMediaPlayer();
                 if (tts != null) {
                     tts.stop();
                 }

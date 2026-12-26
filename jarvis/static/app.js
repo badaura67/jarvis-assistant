@@ -103,40 +103,102 @@
     if (text !== undefined) el('liveTranscript').textContent = text;
   }
 
-  // --- Voice Synthesis & Wake-Word Engine ---
+  // --- Voice Synthesis (ElevenLabs Deep Male Backend + Deep British Male Fallback) ---
+  let voiceCfg = { elevenlabs_configured: false, voice_id: 'onwK4e9ZLuTAKqWW03F9', fallback_pitch: 0.76, fallback_rate: 0.92 };
+  let activeAudio = null;
+
+  async function loadVoiceConfig() {
+    try {
+      voiceCfg = await api('/api/voice/config');
+      const sel = el('voicePresetSelect');
+      if (sel && Array.isArray(voiceCfg.presets)) {
+        sel.innerHTML = voiceCfg.presets.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} — ${esc(p.accent)} (${esc(p.description)})</option>`).join('');
+        sel.value = voiceCfg.voice_id;
+      }
+      const pill = el('voiceEnginePill');
+      if (pill) {
+        pill.textContent = voiceCfg.elevenlabs_configured ? 'ElevenLabs' : 'Deep Fallback';
+        pill.className = `pill ${voiceCfg.elevenlabs_configured ? 'ok' : 'warn'}`;
+      }
+    } catch {}
+  }
+
+  function stopSpeaking() {
+    if (activeAudio) {
+      try { activeAudio.pause(); activeAudio.src = ''; } catch {}
+      activeAudio = null;
+    }
+    if ('speechSynthesis' in window) {
+      try { speechSynthesis.cancel(); } catch {}
+    }
+    isSpeaking = false;
+  }
+
   function pickJarvisVoice() {
     if (!('speechSynthesis' in window)) return null;
     const vs = speechSynthesis.getVoices();
-    return vs.find((v) => /en-GB/i.test(v.lang) && /daniel|george|arthur|oliver|male/i.test(v.name))
-      || vs.find((v) => /en-GB/i.test(v.lang))
-      || vs.find((v) => /en/i.test(v.lang)) || vs[0] || null;
+    const excludeFemale = /female|zira|hazel|susan|samantha|victoria|kate|serena|libby|sonia|heera|veena|tessa|karen|moira|fiona|aria|jenny|cortana|emma|amy/i;
+    return vs.find((v) => /en-GB/i.test(v.lang) && /daniel|george|arthur|oliver|ryan|brian|alfie|uk english male|male/i.test(v.name) && !excludeFemale.test(v.name))
+      || vs.find((v) => /en-GB/i.test(v.lang) && !excludeFemale.test(v.name))
+      || vs.find((v) => /^en/i.test(v.lang) && /daniel|george|adam|brian|david|mark|alex|rishi|prabhat|guy|andrew|christopher|eric|male/i.test(v.name) && !excludeFemale.test(v.name))
+      || vs.find((v) => /^en/i.test(v.lang) && !excludeFemale.test(v.name))
+      || vs[0] || null;
   }
 
-  function speak(text) {
-    if (!('speechSynthesis' in window)) return;
+  function finishSpeaking() {
+    isSpeaking = false;
+    activeAudio = null;
+    if (wakeEnabled) {
+      setOrb(Date.now() < followUpUntil ? 'listening' : 'wake', 'Listening for "Hey Jarvis"...');
+      scheduleRestart(250);
+    } else if (orbState === 'speaking') {
+      setOrb('idle');
+    }
+  }
+
+  function speakFallback(text) {
+    if (!('speechSynthesis' in window)) { finishSpeaking(); return; }
     try {
-      stopRec();
-      speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(String(text).replace(/[*_`#•]/g, '').replace(/https?:\/\/\S+/g, 'the link'));
       const v = pickJarvisVoice();
       if (v) u.voice = v;
-      u.rate = 0.96;
-      u.pitch = 0.90;
+      u.rate = voiceCfg.fallback_rate || 0.92;
+      u.pitch = voiceCfg.fallback_pitch || 0.76; // Deep baritone pitch
       isSpeaking = true;
       u.onstart = () => setOrb('speaking');
-      const done = () => {
-        isSpeaking = false;
-        if (wakeEnabled) {
-          setOrb(Date.now() < followUpUntil ? 'listening' : 'wake', 'Listening for "Hey Jarvis"...');
-          scheduleRestart(250);
-        } else if (orbState === 'speaking') {
-          setOrb('idle');
-        }
-      };
-      u.onend = done;
-      u.onerror = done;
+      u.onend = finishSpeaking;
+      u.onerror = finishSpeaking;
       speechSynthesis.speak(u);
-    } catch { isSpeaking = false; }
+    } catch { finishSpeaking(); }
+  }
+
+  async function speak(text) {
+    stopRec();
+    stopSpeaking();
+    isSpeaking = true;
+    setOrb('speaking');
+    if (voiceCfg.elevenlabs_configured && sessionToken) {
+      try {
+        const res = await fetch('/api/voice/speak', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+          credentials: 'same-origin',
+          body: JSON.stringify({ text: String(text), voice_id: voiceCfg.voice_id }),
+        });
+        if (!res.ok) throw new Error(`TTS HTTP ${res.status}`);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        activeAudio = audio;
+        audio.onended = () => { URL.revokeObjectURL(url); finishSpeaking(); };
+        audio.onerror = () => { URL.revokeObjectURL(url); speakFallback(text); };
+        await audio.play();
+        return;
+      } catch {
+        // Fall through cleanly to deep male local voice
+      }
+    }
+    speakFallback(text);
   }
 
   function stopRec() {
@@ -420,6 +482,7 @@
       if (d.failsafe?.locked) showLock();
       else {
         loadStatus();
+        loadVoiceConfig();
         if (!el('chatLog').children.length) appendMsg('assistant', `Welcome back, ${d.owner_name}. All subsystems are guarded and ready.`, 'security verified');
       }
     } catch (err) {
@@ -432,6 +495,7 @@
     sessionToken = '';
     sessionStorage.removeItem('jarvis_session_token');
     stopWake();
+    stopSpeaking();
     showLogin();
   };
 
@@ -440,6 +504,7 @@
     try { await api('/api/failsafe/emergency-stop', { method: 'POST', body: JSON.stringify({ reason: 'Owner pressed HUD Emergency Stop button' }) }); } catch {}
     sessionToken = '';
     sessionStorage.removeItem('jarvis_session_token');
+    stopSpeaking();
     showLock();
   };
 
@@ -458,7 +523,7 @@
 
   el('chatForm').onsubmit = (e) => { e.preventDefault(); sendMessage(el('chatInput').value, false); };
   el('orbBtn').onclick = () => {
-    if (isSpeaking) { speechSynthesis.cancel(); isSpeaking = false; setOrb(wakeEnabled ? 'wake' : 'idle'); return; }
+    if (isSpeaking) { stopSpeaking(); setOrb(wakeEnabled ? 'wake' : 'idle'); return; }
     if (wakeEnabled) { followUpUntil = Date.now() + 12000; setOrb('listening', 'Listening...'); return; }
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return appendMsg('assistant', 'Voice recognition is not supported in this browser.');
@@ -476,7 +541,12 @@
     if (wakeEnabled) startWakeLoop();
     else { stopWake(); setOrb('idle', 'Wake-word paused.'); }
   };
-  el('testVoiceBtn').onclick = () => speak('Good day, sir. All security boundaries and live voice systems are nominal.');
+  el('voicePresetSelect').onchange = async (e) => {
+    const vid = e.target.value;
+    try { voiceCfg = await api('/api/voice/select', { method: 'POST', body: JSON.stringify({ voice_id: vid }) }); }
+    catch { voiceCfg.voice_id = vid; }
+  };
+  el('testVoiceBtn').onclick = () => speak('Good day, sir. Deep voice systems are online and all security boundaries remain nominal.');
 
   el('refreshTasksBtn').onclick = loadTasks;
   el('syncIntelBtn').onclick = async () => { el('intelMeta').textContent = 'Syncing global sources...'; try { await api('/api/intel/sync', { method: 'POST' }); } catch (err) { alert(err.message); } loadIntel(); };
