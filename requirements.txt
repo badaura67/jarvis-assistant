@@ -1,0 +1,7 @@
+# Minimal dependencies (all preinstalled in this environment)
+fastapi>=0.110.0
+uvicorn>=0.27.0
+pydantic>=2.0.0
+cryptography>=42.0.0
+# Optional for full headless browser control (install browser with: playwright install chromium)
+playwright>=1.42.0

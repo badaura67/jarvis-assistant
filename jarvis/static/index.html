@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#040811" />
+  <meta name="description" content="J.A.R.V.I.S. — Hardened modular autonomous personal AI command center." />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <title>J.A.R.V.I.S. — Autonomous Command Center</title>
+</head>
+<body>
+  <!-- Owner Authentication Overlay -->
+  <div id="loginOverlay" class="overlay">
+    <form id="loginForm" class="auth-card">
+      <h1>J.A.R.V.I.S.</h1>
+      <p>Owner authentication required. No API keys or secrets are stored in your browser.</p>
+      <label class="muted" for="loginPassword">Owner Password</label>
+      <input id="loginPassword" type="password" placeholder="Enter owner password" required style="margin:6px 0 12px;" />
+      <button class="btn primary" type="submit" style="width:100%;padding:10px;">Authenticate</button>
+      <div id="loginError" class="error-text"></div>
+    </form>
+  </div>
+
+  <!-- Emergency Lock / Recovery Overlay -->
+  <div id="lockOverlay" class="overlay hidden">
+    <form id="recoverForm" class="auth-card danger">
+      <h2 style="color:#fca5a5;">EMERGENCY LOCK ACTIVE</h2>
+      <p>All autonomous tasks are terminated, sessions revoked, and outbound network is isolated. Enter both Owner Password and Step-Up PIN to recover.</p>
+      <input id="recoverPassword" type="password" placeholder="Owner Password" required style="margin-bottom:8px;" />
+      <input id="recoverPin" type="password" placeholder="Step-Up PIN" required style="margin-bottom:12px;" />
+      <button class="btn danger" type="submit" style="width:100%;padding:10px;">Verify &amp; Restore Systems</button>
+      <div id="recoverError" class="error-text"></div>
+    </form>
+  </div>
+
+  <div class="shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span id="globalDot" class="status-dot"></span>
+        <div>
+          <div class="brand-title">J.A.R.V.I.S.</div>
+          <div id="globalStatus" class="brand-sub">Initializing Security Core...</div>
+        </div>
+      </div>
+      <div class="top-right">
+        <button id="logoutBtn" class="btn" type="button">Lock</button>
+        <button id="emergencyStopBtn" class="stop-btn" type="button" title="Immediately stop all tasks, revoke sessions, and isolate network">Emergency Stop</button>
+      </div>
+    </header>
+
+    <div class="main-layout">
+      <!-- Navigation Sidebar -->
+      <nav class="sidebar" aria-label="Primary">
+        <button class="nav-btn active" data-tab="command">Command &amp; Voice</button>
+        <button class="nav-btn" data-tab="tasks">Live Tasks</button>
+        <button class="nav-btn" data-tab="intel">Daily Intel</button>
+        <button class="nav-btn" data-tab="browser">Browser &amp; Apps</button>
+        <button class="nav-btn" data-tab="memory">Memory</button>
+        <button class="nav-btn" data-tab="security">Security &amp; Perms</button>
+        <button class="nav-btn" data-tab="upgrades">Self-Upgrade</button>
+      </nav>
+
+      <!-- Main Content Views -->
+      <main class="content">
+        <!-- COMMAND & VOICE -->
+        <section id="tab-command" class="tab-panel">
+          <div class="metric-row">
+            <div class="metric"><div class="k">Security Core</div><div id="mSecurity" class="v ok">Verified</div></div>
+            <div class="metric"><div class="k">LLM Brain</div><div id="mProvider" class="v cyan">Local Core</div></div>
+            <div class="metric"><div class="k">Network</div><div id="mNetwork" class="v ok">Guarded</div></div>
+            <div class="metric"><div class="k">Encrypted Memory</div><div id="mMemory" class="v">0 items</div></div>
+          </div>
+
+          <div class="command-grid">
+            <div class="card orb-panel">
+              <button id="orbBtn" class="orb-btn" type="button" aria-label="Tap to talk or interrupt Jarvis">
+                <canvas id="reactorCanvas" width="392" height="392"></canvas>
+                <div class="orb-overlay">
+                  <span id="orbState" class="orb-state">TAP</span>
+                  <span id="orbSub" class="orb-sub">VOICE</span>
+                </div>
+              </button>
+              <div class="row wrap" style="justify-content:center;margin-top:8px;">
+                <button id="wakeToggleBtn" class="btn" type="button">Hey Jarvis: OFF</button>
+                <button id="testVoiceBtn" class="btn" type="button">Test Voice</button>
+              </div>
+              <p id="liveTranscript" class="muted" style="margin:10px 0 0;">Tap the core or toggle "Hey Jarvis" for live voice.</p>
+            </div>
+
+            <div class="card chat-box">
+              <div id="chatLog" class="chat-log"></div>
+              <form id="chatForm" class="row">
+                <input id="chatInput" type="text" placeholder="Ask Jarvis, chain tasks ('remember X and then calculate 12*8'), or command..." autocomplete="off" />
+                <button class="btn primary" type="submit">Send</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- LIVE TASKS -->
+        <section id="tab-tasks" class="tab-panel hidden">
+          <div class="panel-head">
+            <h2>Live Task Orchestration</h2>
+            <button id="refreshTasksBtn" class="btn" type="button">Refresh</button>
+          </div>
+          <div id="tasksList" class="item-list"></div>
+        </section>
+
+        <!-- DAILY INTEL -->
+        <section id="tab-intel" class="tab-panel hidden">
+          <div class="panel-head">
+            <h2>Daily Intel · Global News</h2>
+            <div class="row">
+              <button id="speakNewsBtn" class="btn" type="button">Read Top 5</button>
+              <button id="syncIntelBtn" class="btn primary" type="button">Sync Now</button>
+            </div>
+          </div>
+          <p id="intelMeta" class="muted" style="margin:0 0 12px;">Every headline is screened for prompt injection and unsafe link schemes.</p>
+          <div id="intelList" class="item-list"></div>
+        </section>
+
+        <!-- BROWSER & APPS -->
+        <section id="tab-browser" class="tab-panel hidden">
+          <div class="panel-head">
+            <h2>Universal Browser Agent &amp; App Control</h2>
+            <span id="browserModePill" class="pill">Safe Mode</span>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <h3 style="margin:0 0 10px;font-size:14px;">Browser Search / Read</h3>
+              <form id="browserSearchForm" class="row" style="margin-bottom:8px;">
+                <input id="browserQuery" type="text" placeholder="Search the web..." />
+                <button class="btn primary" type="submit">Search</button>
+              </form>
+              <form id="browserReadForm" class="row" style="margin-bottom:10px;">
+                <input id="browserUrl" type="url" placeholder="https://example.com" />
+                <button class="btn" type="submit">Read Page</button>
+              </form>
+              <div class="muted" style="margin-bottom:8px;">Refuses CAPTCHA, auth, and paywall bypasses. Downloads go to quarantine.</div>
+              <div id="browserResults" class="item-list"></div>
+            </div>
+            <div class="card">
+              <h3 style="margin:0 0 10px;font-size:14px;">Authorized Applications &amp; Timers</h3>
+              <form id="timerForm" class="row" style="margin-bottom:10px;">
+                <input id="timerLabel" type="text" placeholder="Timer label" value="Focus" />
+                <input id="timerSeconds" type="number" min="5" max="86400" value="60" style="width:92px;" />
+                <button class="btn primary" type="submit">Start</button>
+              </form>
+              <div id="appsList" class="item-list"></div>
+            </div>
+          </div>
+          <div class="card">
+            <h3 style="margin:0 0 8px;font-size:14px;">Application Activity</h3>
+            <div id="activityList" class="item-list"></div>
+          </div>
+        </section>
+
+        <!-- ENCRYPTED MEMORY -->
+        <section id="tab-memory" class="tab-panel hidden">
+          <div class="panel-head">
+            <h2>Encrypted Memory Engine</h2>
+            <span class="pill ok">Fernet AEAD · Secret Refusal Active</span>
+          </div>
+          <div class="card">
+            <form id="memoryForm" class="row wrap">
+              <select id="memScope" style="width:150px;">
+                <option value="long_term">Long-Term</option>
+                <option value="project">Project</option>
+                <option value="short_term">Short-Term</option>
+              </select>
+              <input id="memContent" type="text" placeholder="Store a fact, note, or project decision (secrets are rejected)..." style="flex:1;min-width:200px;" />
+              <button class="btn primary" type="submit">Save Encrypted</button>
+            </form>
+            <div class="row" style="margin-top:8px;">
+              <input id="memSearch" type="text" placeholder="Search encrypted memory..." />
+              <button id="memSearchBtn" class="btn" type="button">Search</button>
+            </div>
+          </div>
+          <div id="memoryList" class="item-list"></div>
+        </section>
+
+        <!-- SECURITY & PERMISSIONS -->
+        <section id="tab-security" class="tab-panel hidden">
+          <div class="panel-head">
+            <h2>Security Status, Permissions &amp; Audit Chain</h2>
+            <button id="refreshSecBtn" class="btn" type="button">Verify Integrity</button>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <h3 style="margin:0 0 10px;font-size:14px;">Least-Privilege Permissions</h3>
+              <p class="muted" style="margin:0 0 10px;">Enabling any permission requires your Step-Up PIN.</p>
+              <div id="permsList" class="item-list"></div>
+            </div>
+            <div class="card">
+              <h3 style="margin:0 0 10px;font-size:14px;">Security Alerts &amp; Quarantine</h3>
+              <div id="alertsList" class="item-list" style="margin-bottom:10px;"></div>
+              <div class="muted mono" style="margin-bottom:6px;">QUARANTINED DOWNLOADS</div>
+              <div id="quarantineList" class="item-list"></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="item-top">
+              <h3 style="margin:0;font-size:14px;">Tamper-Evident Audit Log</h3>
+              <span id="auditIntegrityPill" class="pill ok">Verified</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Time</th><th>Event</th><th>Actor</th><th>Severity</th><th>Hash</th></tr></thead>
+                <tbody id="auditTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- SELF-UPGRADE ENGINE -->
+        <section id="tab-upgrades" class="tab-panel hidden">
+          <div class="panel-head">
+            <h2>Autonomous Self-Upgrade Engine</h2>
+            <button id="backupBtn" class="btn ok" type="button">Create Backup</button>
+          </div>
+          <div class="card">
+            <h3 style="margin:0 0 6px;font-size:14px;">Propose Sandboxed Module Update</h3>
+            <p class="muted" style="margin:0 0 10px;">Immutable security core (<span class="mono">jarvis/security/</span>, <span class="mono">jarvis/server.py</span>, <span class="mono">.env</span>) is strictly blocked from modification.</p>
+            <form id="upgradeForm" class="item-list">
+              <div class="row wrap">
+                <input id="upgTitle" type="text" placeholder="Proposal title (e.g. Add greeting plugin)" style="flex:1;min-width:180px;" required />
+                <input id="upgPath" type="text" placeholder="jarvis/plugins/greeter.py" style="flex:1;min-width:180px;" required />
+              </div>
+              <textarea id="upgCode" rows="4" placeholder="def greet(name: str) -> str:&#10;    return f'Greetings, {name}.'" required></textarea>
+              <div class="row" style="justify-content:flex-end;">
+                <button class="btn primary" type="submit">Create Signed Proposal</button>
+              </div>
+            </form>
+          </div>
+          <div id="upgradesList" class="item-list"></div>
+          <div class="card" style="margin-top:12px;">
+            <h3 style="margin:0 0 8px;font-size:14px;">Version Backups</h3>
+            <div id="backupsList" class="item-list"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

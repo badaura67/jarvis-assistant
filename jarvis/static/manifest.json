@@ -1,0 +1,16 @@
+{
+  "name": "J.A.R.V.I.S. Autonomous System",
+  "short_name": "J.A.R.V.I.S.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#040811",
+  "theme_color": "#0ea5e9",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

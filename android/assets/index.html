@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="J.A.R.V.I.S. phone AI assistant with always-on 'Hey Jarvis' wake word, live voice conversation, British Jarvis persona, self-updating global news, timers, and notes." />
+  <meta name="theme-color" content="#050911" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="J.A.R.V.I.S." />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+  <title>J.A.R.V.I.S. — Live Voice AI Assistant</title>
+  <style>
+    .sync-strip { padding: 6px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); background: rgba(11,18,32,0.65); font-size: 11px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .sync-strip button { background: none; border: none; color: var(--primary-bright); font-weight: 600; font-size: 11px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .spin { animation: spin 1.1s linear infinite; }
+    .intel-btn { height: 32px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; position: relative; }
+    .wake-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+    .wake-pill { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }
+    .wake-pill.on { border-color: #22c55e; background: rgba(34,197,94,0.1); }
+    .wake-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .wake-pill.on .wake-dot { background: #22c55e; animation: pulse 1.5s ease-in-out infinite; }
+    .test-pill { padding: 7px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 11px; cursor: pointer; }
+    .intel-card { padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); display: flex; flex-direction: column; gap: 6px; }
+    .intel-card h3 { margin: 0; font-size: 13px; line-height: 1.38; font-weight: 600; }
+    .intel-card h3 a { color: var(--text); text-decoration: none; }
+    .intel-card p { margin: 0; font-size: 11px; color: var(--muted); line-height: 1.45; }
+    .intel-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 10px; font-family: ui-monospace, monospace; color: var(--muted); }
+    .intel-meta .src { color: var(--text); border: 1px solid var(--border); padding: 1px 6px; border-radius: 5px; }
+    .intel-actions { display: flex; gap: 12px; font-size: 11px; padding-top: 2px; }
+    .intel-actions a { color: var(--primary-bright); text-decoration: none; }
+    .intel-actions button { background: none; border: none; color: var(--muted); padding: 0; font-size: 11px; cursor: pointer; }
+    .filter-row { display: flex; gap: 6px; overflow-x: auto; padding: 8px 14px; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+    .filter-row::-webkit-scrollbar { display: none; }
+    .cat-pill { flex-shrink: 0; font-size: 11px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; }
+    .cat-pill.active { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+    .tab-btn { font-size: 12px; padding: 5px 10px; border-radius: 7px; border: none; background: transparent; color: var(--muted); cursor: pointer; }
+    .tab-btn.active { background: var(--surface-elev); color: var(--text); font-weight: 600; }
+    textarea { width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-family: ui-monospace, monospace; font-size: 11px; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span id="statusDot" class="status-dot"></span>
+        <div>
+          <h1>J.A.R.V.I.S.</h1>
+          <p id="statusLabel" class="status-label">Standby · Local Core</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="intelBtn" class="intel-btn" type="button" aria-label="Daily News Feed">
+          <span>Intel</span>
+          <span id="intelBadge" class="count-pill hidden">0</span>
+        </button>
+        <button id="muteBtn" class="icon-btn" type="button" aria-label="Toggle voice output">
+          <svg id="muteIconOn" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          <svg id="muteIconOff" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        </button>
+        <button id="drawerBtn" class="icon-btn" type="button" aria-label="Notes and timers">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          <span id="drawerCount" class="count-pill hidden">0</span>
+        </button>
+        <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="sync-strip">
+      <span id="syncText" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Daily auto-update armed</span>
+      <button id="syncNowBtn" type="button">
+        <svg id="syncSpinner" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 21h5v-5"/></svg>
+        Sync
+      </button>
+    </div>
+
+    <div id="activeTimersBar" class="timers-bar hidden"></div>
+
+    <section class="reactor-section" style="padding:14px 16px 10px;">
+      <button id="orbBtn" class="orb-btn" type="button" aria-label="Tap to speak or interrupt Jarvis">
+        <canvas id="reactorCanvas" width="368" height="368"></canvas>
+        <div class="orb-overlay">
+          <span id="orbStateText" class="orb-state">TAP</span>
+          <span id="orbSubText" class="orb-sub">VOICE</span>
+        </div>
+      </button>
+      <div class="wake-row">
+        <button id="wakeToggleBtn" class="wake-pill" type="button" aria-pressed="false">
+          <span class="wake-dot"></span>
+          <span id="wakeLabel">Live "Hey Jarvis": OFF</span>
+        </button>
+        <button id="voiceTestBtn" class="test-pill" type="button">Test Voice</button>
+      </div>
+      <p id="liveTranscript" class="transcript">Enable Live Voice to summon me anytime with "Hey Jarvis".</p>
+    </section>
+
+    <div class="chips-row">
+      <button class="chip" data-cmd="Give me my daily briefing">Daily Briefing</button>
+      <button class="chip" data-cmd="Latest news">Latest News</button>
+      <button class="chip" data-cmd="Tech & AI news">Tech &amp; AI</button>
+      <button class="chip" data-cmd="India news">India</button>
+      <button class="chip" data-cmd="Weather in Delhi">Weather</button>
+      <button class="chip" data-cmd="Tell me a joke">Wit</button>
+    </div>
+
+    <main id="chatStream" class="chat-stream"></main>
+
+    <footer class="composer">
+      <form id="cmdForm">
+        <button id="micBtn" class="round-btn" type="button" aria-label="Push to talk">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+        <input id="cmdInput" type="text" autocomplete="off" enterkeyhint="send" placeholder="Say 'Hey Jarvis' or type here..." />
+        <button id="sendBtn" class="round-btn primary" type="submit" aria-label="Send">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </button>
+      </form>
+    </footer>
+
+    <!-- Intel Modal -->
+    <div id="intelModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <h2>Daily Intel · Global News</h2>
+            <div id="intelModalMeta" style="font-size:10px;color:var(--muted);font-family:monospace;margin-top:2px;">Auto-updates day by day</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button id="speakDigestBtn" class="btn primary" type="button">Read Aloud</button>
+            <button id="closeIntelBtn" class="btn" type="button">Close</button>
+          </div>
+        </div>
+        <div style="padding:8px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;gap:4px;">
+            <button id="tabLive" class="tab-btn active" type="button">Live Feed</button>
+            <button id="tabArchive" class="tab-btn" type="button">Daily Archive</button>
+          </div>
+          <button id="modalRefreshBtn" style="background:none;border:none;color:var(--primary-bright);font-size:12px;cursor:pointer;" type="button">Refresh All</button>
+        </div>
+        <div id="intelFilters" class="filter-row">
+          <button data-cat="All" class="cat-pill active">All</button>
+          <button data-cat="World" class="cat-pill">World</button>
+          <button data-cat="India" class="cat-pill">India</button>
+          <button data-cat="Tech" class="cat-pill">Tech &amp; AI</button>
+          <button data-cat="Science" class="cat-pill">Science</button>
+          <button data-cat="Custom" class="cat-pill">Custom</button>
+        </div>
+        <div id="intelList" class="modal-body" style="gap:10px;"></div>
+      </div>
+    </div>
+
+    <!-- Notes & Timers Modal -->
+    <div id="drawerModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2>Memory Bank · Notes &amp; Timers</h2>
+          <button id="closeDrawerBtn" class="btn" type="button">Close</button>
+        </div>
+        <div class="modal-body">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);">Active Timers</strong>
+              <button id="quickTimerBtn" class="btn" type="button">+ 5 min</button>
+            </div>
+            <div id="drawerTimersList" style="display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:12px;">No active timers.</div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);">Saved Notes</strong>
+              <button id="clearNotesBtn" class="btn danger" type="button">Clear all</button>
+            </div>
+            <form id="addNoteForm" style="display:flex;gap:8px;margin-bottom:10px;">
+              <input id="newNoteInput" type="text" placeholder="Add a note..." style="flex:1;height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);" />
+              <button class="btn primary" type="submit">Add</button>
+            </form>
+            <div id="drawerNotesList" style="display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:12px;">No notes saved yet.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2>Voice, Persona &amp; System</h2>
+          <button id="closeSettingsBtn" class="btn" type="button">Close</button>
+        </div>
+        <div class="modal-body">
+          <div class="field">
+            <label for="voicePersona">Personality Style</label>
+            <select id="voicePersona">
+              <option value="classic">Classic Jarvis (Refined British Wit)</option>
+              <option value="tactical">Tactical HUD (Crisp &amp; Minimal)</option>
+              <option value="warm">Warm Companion (Friendly &amp; Calm)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="voiceSelect">Speech Voice (auto-picks UK male)</label>
+            <select id="voiceSelect"><option value="">Auto (Best British J.A.R.V.I.S. Match)</option></select>
+          </div>
+          <div class="two-col">
+            <div class="field">
+              <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><label for="voiceRate" style="margin:0;">Speed</label><span id="voiceRateVal" style="font-family:monospace;color:var(--muted);">0.96x</span></div>
+              <input id="voiceRate" type="range" min="0.75" max="1.35" step="0.02" value="0.96" />
+            </div>
+            <div class="field">
+              <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><label for="voicePitch" style="margin:0;">Pitch</label><span id="voicePitchVal" style="font-family:monospace;color:var(--muted);">0.90</span></div>
+              <input id="voicePitch" type="range" min="0.75" max="1.15" step="0.02" value="0.90" />
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;">
+            <button id="settingsTestVoiceBtn" class="btn" type="button">Preview Jarvis Voice</button>
+          </div>
+          <div class="field">
+            <label for="userNameInput">How should Jarvis address you?</label>
+            <input id="userNameInput" type="text" placeholder="sir / boss / your name" />
+          </div>
+          <div class="field">
+            <label for="updateInterval">News Self-Update Frequency</label>
+            <select id="updateInterval">
+              <option value="24">Once Every Day (Day-by-Day)</option>
+              <option value="6">Every 6 Hours</option>
+              <option value="1">Every Hour</option>
+              <option value="0">Manual Sync Only</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="customFeedsInput">Custom RSS Feeds (one URL per line)</label>
+            <textarea id="customFeedsInput" rows="2" placeholder="https://feeds.bbci.co.uk/news/world/rss.xml"></textarea>
+          </div>
+          <div class="field">
+            <label for="aiProvider">Optional Cloud AI Brain</label>
+            <select id="aiProvider">
+              <option value="local">Local Core Only (Offline)</option>
+              <option value="gemini">Google Gemini (gemini-2.0-flash)</option>
+              <option value="openai">OpenAI (gpt-4o-mini)</option>
+            </select>
+          </div>
+          <div id="apiKeyGroup" class="field">
+            <label for="apiKeyInput">API Key (stored strictly on phone)</label>
+            <input id="apiKeyInput" type="password" placeholder="Paste API key here" />
+          </div>
+          <div style="display:flex;justify-content:space-between;gap:8px;padding-top:6px;">
+            <button id="clearChatBtn" class="btn danger" type="button">Clear Chat</button>
+            <button id="saveSettingsBtn" class="btn primary" type="button">Save Settings</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').then((r) => r.update().catch(() => {})).catch(() => {});
+        });
+      }
+      const hasNative = () => !!(window.AndroidJarvis && window.AndroidJarvis.isAvailable && window.AndroidJarvis.isAvailable());
+
+      const STORAGE_KEY = 'jarvis_pwa_state_v3';
+      const defaultState = {
+        userName: 'sir', persona: 'classic', voiceURI: '', voiceRate: 0.96, voicePitch: 0.90, muted: false,
+        provider: 'local', apiKey: '', updateIntervalHours: 24, customFeeds: [],
+        lastIntelDate: '', lastIntelTimestamp: 0, lastSourcesOk: 0, intelFeed: [], dailyHistory: [],
+        notes: [{ id: 'n1', text: 'Tap Live "Hey Jarvis" to talk hands-free anytime.', createdAt: Date.now() }],
+        messages: []
+      };
+
+      let state = loadState(), timers = [], status = 'idle';
+      let wakeEnabled = false, wakeModePhase = 'wake', followUpUntil = 0, isSpeaking = false;
+      let activeRec = null, restartTimer = null, audioCtx = null, batteryLevel = null, batteryCharging = false;
+      let isSyncing = false, activeIntelTab = 'live', activeIntelCat = 'All';
+
+      function loadState() { try { const r = localStorage.getItem(STORAGE_KEY); return r ? { ...defaultState, ...JSON.parse(r) } : { ...defaultState }; } catch { return { ...defaultState }; } }
+      function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {} }
+      const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+      const el = (id) => document.getElementById(id);
+      const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+      const statusDot = el('statusDot'), statusLabel = el('statusLabel');
+      const syncText = el('syncText'), syncNowBtn = el('syncNowBtn'), syncSpinner = el('syncSpinner');
+      const intelBtn = el('intelBtn'), intelBadge = el('intelBadge'), intelModal = el('intelModal'), intelModalMeta = el('intelModalMeta');
+      const closeIntelBtn = el('closeIntelBtn'), speakDigestBtn = el('speakDigestBtn'), modalRefreshBtn = el('modalRefreshBtn');
+      const tabLive = el('tabLive'), tabArchive = el('tabArchive'), intelFilters = el('intelFilters'), intelList = el('intelList');
+      const orbBtn = el('orbBtn'), orbStateText = el('orbStateText'), orbSubText = el('orbSubText');
+      const wakeToggleBtn = el('wakeToggleBtn'), wakeLabel = el('wakeLabel'), voiceTestBtn = el('voiceTestBtn'), liveTranscript = el('liveTranscript');
+      const chatStream = el('chatStream'), cmdForm = el('cmdForm'), cmdInput = el('cmdInput'), micBtn = el('micBtn');
+      const muteBtn = el('muteBtn'), muteIconOn = el('muteIconOn'), muteIconOff = el('muteIconOff');
+      const activeTimersBar = el('activeTimersBar'), drawerBtn = el('drawerBtn'), drawerModal = el('drawerModal'), closeDrawerBtn = el('closeDrawerBtn');
+      const drawerCount = el('drawerCount'), drawerTimersList = el('drawerTimersList'), drawerNotesList = el('drawerNotesList');
+      const addNoteForm = el('addNoteForm'), newNoteInput = el('newNoteInput'), clearNotesBtn = el('clearNotesBtn'), quickTimerBtn = el('quickTimerBtn');
+      const settingsBtn = el('settingsBtn'), settingsModal = el('settingsModal'), closeSettingsBtn = el('closeSettingsBtn'), settingsTestVoiceBtn = el('settingsTestVoiceBtn');
+      const voicePersona = el('voicePersona'), voiceSelect = el('voiceSelect'), voiceRate = el('voiceRate'), voiceRateVal = el('voiceRateVal'), voicePitch = el('voicePitch'), voicePitchVal = el('voicePitchVal');
+      const userNameInput = el('userNameInput'), updateInterval = el('updateInterval'), customFeedsInput = el('customFeedsInput');
+      const aiProvider = el('aiProvider'), apiKeyInput = el('apiKeyInput'), apiKeyGroup = el('apiKeyGroup'), saveSettingsBtn = el('saveSettingsBtn'), clearChatBtn = el('clearChatBtn');
+      const canvas = el('reactorCanvas'), ctx = canvas.getContext('2d');
+
+      function playChime(type = 'wake') {
+        if (state.muted) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const now = audioCtx.currentTime;
+          if (type === 'wake') {
+            [523.25, 783.99].forEach((f, i) => {
+              const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+              o.connect(g); g.connect(audioCtx.destination);
+              o.type = 'sine'; const t = now + i * 0.085;
+              o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+              o.start(t); o.stop(t + 0.19);
+            });
+          } else if (type === 'alarm') {
+            for (let i = 0; i < 3; i++) {
+              const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+              o.connect(g); g.connect(audioCtx.destination);
+              o.type = 'sine'; o.frequency.setValueAtTime(980, now + i * 0.25);
+              g.gain.setValueAtTime(0.11, now + i * 0.25); g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.25 + 0.18);
+              o.start(now + i * 0.25); o.stop(now + i * 0.25 + 0.2);
+            }
+          } else {
+            const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+            o.connect(g); g.connect(audioCtx.destination);
+            o.type = 'triangle'; o.frequency.setValueAtTime(620, now); o.frequency.exponentialRampToValueAtTime(920, now + 0.11);
+            g.gain.setValueAtTime(0.055, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+            o.start(now); o.stop(now + 0.18);
+          }
+        } catch {}
+      }
+
+      function personaReply(kind) {
+        const u = state.userName;
+        const classic = {
+          wake: [`At your service, ${u}.`, `Yes, ${u}?`, `Online and listening, ${u}.`],
+          standby: [`Standing by, ${u}. Simply say "Hey Jarvis" whenever you need me.`],
+          thanks: [`Always a pleasure, ${u}.`, `Quite welcome, ${u}.`],
+          greeting: [`Good to hear your voice, ${u}. All systems remain entirely at your disposal.`],
+          joke: [`I tried to tell a joke about UDP, ${u}, though I'm not certain you'd get it.`, `Why do developers favor dark mode, ${u}? Light attracts bugs, and I prefer a tidy workshop.`],
+          sample: `Good day, ${u}. All diagnostic systems are nominal, global news channels are standing by, and live voice activation is ready whenever you call my name.`
+        };
+        const tactical = { wake: [`Listening.`], standby: [`Passive watch active.`], thanks: [`Acknowledged.`], greeting: [`Systems online.`], joke: [`Humor module optimized away.`], sample: `Systems online. Live wake-word channel active. Awaiting instruction, ${u}.` };
+        const warm = { wake: [`I'm here, ${u}! What's on your mind?`], standby: [`I'll stay right here whenever you call.`], thanks: [`Happy to help, ${u}!`], greeting: [`Hey ${u}! Everything's ready for you today.`], joke: [`Why did the phone take a nap? It needed a quick recharge!`], sample: `Hey ${u}, say "Hey Jarvis" anytime and I'll jump right in to help.` };
+        const b = state.persona === 'tactical' ? tactical : state.persona === 'warm' ? warm : classic;
+        return Array.isArray(b[kind]) ? pick(b[kind]) : b[kind];
+      }
+
+      function setStatus(next, note) {
+        status = next;
+        const brain = state.provider !== 'local' && state.apiKey ? (state.provider === 'gemini' ? 'Gemini' : 'OpenAI') : 'Local Core';
+        statusLabel.textContent = next === 'listening' ? 'Listening · Speak Now' : next === 'standby_wake' ? 'Live · Say "Hey Jarvis"' : next === 'thinking' ? `Thinking · ${brain}` : next === 'speaking' ? 'Speaking · Jarvis' : `Standby · ${brain}`;
+        statusDot.style.background = next === 'listening' ? '#f59e0b' : next === 'speaking' ? '#22d3ee' : '#22c55e';
+        orbStateText.textContent = next === 'idle' ? 'TAP' : next === 'standby_wake' ? 'READY' : next.toUpperCase();
+        orbSubText.textContent = next === 'idle' ? 'VOICE' : next === 'standby_wake' ? 'HEY JARVIS' : next === 'speaking' ? 'STOP' : brain.toUpperCase();
+        if (note !== undefined) liveTranscript.textContent = note;
+      }
+
+      function syncWakeUI() {
+        wakeToggleBtn.classList.toggle('on', wakeEnabled);
+        wakeToggleBtn.setAttribute('aria-pressed', String(wakeEnabled));
+        wakeLabel.textContent = wakeEnabled ? 'Live "Hey Jarvis": ON' : 'Live "Hey Jarvis": OFF';
+      }
+
+      function populateVoices() {
+        if (!('speechSynthesis' in window)) return;
+        const vs = speechSynthesis.getVoices(), prev = state.voiceURI;
+        voiceSelect.innerHTML = `<option value="">Auto (Best British J.A.R.V.I.S. Match)</option>`;
+        vs.filter((v) => /^en/i.test(v.lang)).sort((a, b) => (/en-GB/i.test(b.lang) ? 1 : 0) - (/en-GB/i.test(a.lang) ? 1 : 0)).forEach((v) => {
+          const o = document.createElement('option'); o.value = v.voiceURI; o.textContent = `${v.name} (${v.lang})`; voiceSelect.appendChild(o);
+        });
+        voiceSelect.value = prev || '';
+      }
+      if ('speechSynthesis' in window) { populateVoices(); speechSynthesis.onvoiceschanged = populateVoices; }
+
+      function pickJarvisVoice() {
+        if (!('speechSynthesis' in window)) return null;
+        const vs = speechSynthesis.getVoices(); if (!vs.length) return null;
+        if (state.voiceURI) { const e = vs.find((v) => v.voiceURI === state.voiceURI); if (e) return e; }
+        return vs.find((v) => /en-GB/i.test(v.lang) && /daniel|george|arthur|oliver|ryan|uk english male|brian|male/i.test(v.name))
+          || vs.find((v) => /en-GB/i.test(v.lang) && !/female|kate|serena|libby|sonia|hazel/i.test(v.name))
+          || vs.find((v) => /en-GB/i.test(v.lang))
+          || vs.find((v) => /en/i.test(v.lang) && /male|david|mark|alex|rishi/i.test(v.name))
+          || vs.find((v) => /en/i.test(v.lang)) || vs[0];
+      }
+
+      function stopRec() {
+        if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+        if (hasNative()) { try { window.AndroidJarvis.stopListening(); } catch {} }
+        if (activeRec) { try { activeRec.onend = null; activeRec.onerror = null; activeRec.stop(); } catch {} activeRec = null; }
+      }
+      function scheduleRestart(ms = 350) {
+        if (!wakeEnabled || isSpeaking) return;
+        if (restartTimer) clearTimeout(restartTimer);
+        restartTimer = setTimeout(() => { if (wakeEnabled && !isSpeaking) startWakeLoop(); }, ms);
+      }
+      function extractAfterWake(t) {
+        const m = t.match(/\b(?:hey|hi|hello|ok|okay)?\s*(?:j\.?a\.?r\.?v\.?i\.?s\.?|jaarvis|jarves|javis|garvis)\b[,.\s!?]*(.*)/i);
+        return m ? (m[1] || '').trim() : null;
+      }
+      function processRecognizedPhrase(text) {
+        if (!text || isSpeaking) return;
+        const after = extractAfterWake(text);
+        if (after !== null) {
+          playChime('wake');
+          if (after.length >= 2) { wakeModePhase = 'wake'; followUpUntil = Date.now() + 10000; handleCommand(after, { spoken: true }); }
+          else { wakeModePhase = 'command'; followUpUntil = Date.now() + 12000; const a = personaReply('wake'); liveTranscript.textContent = a; speak(a); }
+          return;
+        }
+        if (wakeModePhase === 'command' || Date.now() < followUpUntil || !wakeEnabled) {
+          wakeModePhase = 'wake';
+          if (wakeEnabled && /^(never ?mind|stop|cancel|sleep|stand ?by)$/i.test(text)) { followUpUntil = 0; speak(personaReply('standby')); return; }
+          followUpUntil = Date.now() + 10000; handleCommand(text, { spoken: true });
+        }
+      }
+
+      window.__jarvisNativeEvent = (kind, payload) => {
+        if (kind === 'tts_start') { isSpeaking = true; setStatus('speaking'); return; }
+        if (kind === 'tts_end') {
+          isSpeaking = false;
+          if (wakeEnabled) { setStatus(Date.now() < followUpUntil ? 'listening' : 'standby_wake', Date.now() < followUpUntil ? 'Listening for your reply...' : 'Listening for "Hey Jarvis"...'); scheduleRestart(260); }
+          else if (status === 'speaking') setStatus('idle');
+          return;
+        }
+        if (kind === 'asr_start') { if (!isSpeaking) setStatus(Date.now() < followUpUntil || wakeModePhase === 'command' ? 'listening' : 'standby_wake', wakeEnabled ? 'Live · Say "Hey Jarvis" anytime' : 'Listening... speak now.'); return; }
+        if (kind === 'asr_partial') { if (payload) liveTranscript.textContent = `Heard: "${payload}"`; return; }
+        if (kind === 'asr_final') { if (payload) processRecognizedPhrase(String(payload).trim()); return; }
+        if (kind === 'asr_error') { if (payload === 'not-allowed') { wakeEnabled = false; syncWakeUI(); setStatus('idle', 'Mic permission denied.'); } else if (!wakeEnabled) { setStatus('idle'); } }
+      };
+
+      function speak(text) {
+        if (state.muted) return;
+        const clean = String(text).replace(/[*_`#•]/g, '').replace(/https?:\/\/\S+/g, 'the link').replace(/\n+/g, '. ');
+        if (hasNative()) {
+          try {
+            stopRec(); isSpeaking = true; setStatus('speaking');
+            window.AndroidJarvis.speak(clean, state.voiceRate || 0.96, state.voicePitch || 0.90);
+            return;
+          } catch { isSpeaking = false; }
+        }
+        if (!('speechSynthesis' in window)) return;
+        try {
+          stopRec(); speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(clean);
+          const v = pickJarvisVoice(); if (v) u.voice = v;
+          u.rate = state.voiceRate || 0.96; u.pitch = state.voicePitch || 0.90;
+          isSpeaking = true; u.onstart = () => setStatus('speaking');
+          const done = () => {
+            isSpeaking = false;
+            if (wakeEnabled) { setStatus(Date.now() < followUpUntil ? 'listening' : 'standby_wake', Date.now() < followUpUntil ? 'Listening for your reply...' : 'Listening for "Hey Jarvis"...'); scheduleRestart(220); }
+            else if (status === 'speaking') setStatus('idle');
+          };
+          u.onend = done; u.onerror = done; speechSynthesis.speak(u);
+        } catch { isSpeaking = false; }
+      }
+
+      function startWakeLoop() {
+        if (hasNative()) {
+          setStatus('standby_wake', 'Live · Say "Hey Jarvis" anytime');
+          window.AndroidJarvis.startListening(true);
+          return;
+        }
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) { wakeEnabled = false; syncWakeUI(); return addMessage('assistant', `Live wake-word requires Chrome (Android) or Safari (iOS).`); }
+        stopRec();
+        try {
+          const rec = new SR(); activeRec = rec; rec.lang = 'en-IN'; rec.continuous = true; rec.interimResults = true;
+          rec.onstart = () => { if (!isSpeaking) setStatus(Date.now() < followUpUntil || wakeModePhase === 'command' ? 'listening' : 'standby_wake', 'Live · Say "Hey Jarvis" anytime'); };
+          rec.onresult = (e) => {
+            if (isSpeaking) return;
+            for (let i = e.resultIndex; i < e.results.length; i++) {
+              const res = e.results[i], text = (res[0]?.transcript || '').trim(); if (!text) continue;
+              const after = extractAfterWake(text);
+              if (!res.isFinal) { if (after !== null || wakeModePhase === 'command' || Date.now() < followUpUntil) liveTranscript.textContent = `Heard: "${text}"`; continue; }
+              processRecognizedPhrase(text); return;
+            }
+          };
+          rec.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { wakeEnabled = false; syncWakeUI(); setStatus('idle', 'Mic permission denied.'); } };
+          rec.onend = () => { activeRec = null; if (wakeEnabled && !isSpeaking) scheduleRestart(320); else if (!wakeEnabled) setStatus('idle'); };
+          rec.start();
+        } catch { scheduleRestart(800); }
+      }
+
+      function toggleWake() {
+        wakeEnabled = !wakeEnabled; syncWakeUI();
+        if (wakeEnabled) { playChime('wake'); wakeModePhase = 'wake'; startWakeLoop(); }
+        else { followUpUntil = 0; wakeModePhase = 'wake'; stopRec(); setStatus('idle', 'Live wake-word paused.'); }
+      }
+
+      function oneShotListen() {
+        if (hasNative()) {
+          window.AndroidJarvis.stopSpeaking(); isSpeaking = false;
+          wakeModePhase = 'command'; followUpUntil = Date.now() + 12000;
+          playChime('wake'); setStatus('listening', 'Listening... speak now.');
+          window.AndroidJarvis.startListening(wakeEnabled);
+          return;
+        }
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) return addMessage('assistant', `Voice isn't supported here. Open in Chrome (Android) or Safari (iOS).`);
+        if ('speechSynthesis' in window) speechSynthesis.cancel(); isSpeaking = false;
+        if (wakeEnabled) { wakeModePhase = 'command'; followUpUntil = Date.now() + 12000; playChime('wake'); setStatus('listening', 'Listening...'); if (!activeRec) startWakeLoop(); return; }
+        stopRec();
+        try {
+          const rec = new SR(); activeRec = rec; rec.lang = 'en-IN'; rec.interimResults = true; let fin = '';
+          rec.onstart = () => { playChime('wake'); setStatus('listening', 'Listening... speak now.'); };
+          rec.onresult = (e) => { let int = ''; for (let i = e.resultIndex; i < e.results.length; i++) { if (e.results[i].isFinal) fin += e.results[i][0].transcript; else int += e.results[i][0].transcript; } liveTranscript.textContent = (fin || int).trim(); };
+          rec.onerror = (e) => setStatus('idle', `Mic: ${e.error}`);
+          rec.onend = () => { activeRec = null; if (fin.trim()) { const s = extractAfterWake(fin.trim()); handleCommand(s && s.length > 1 ? s : fin.trim(), { spoken: true }); } else setStatus('idle'); };
+          rec.start();
+        } catch { setStatus('idle'); }
+      }
+
+      // ---------- News Collector ----------
+      const timeAgo = (ts) => { const m = Math.max(0, Math.floor((Date.now() - (ts || Date.now())) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`; };
+      async function fetchTO(url, ms = 7500) { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error(r.status); return r; } finally { clearTimeout(t); } }
+      async function fetchHN() { const ids = (await (await fetchTO('https://hacker-news.firebaseio.com/v0/topstories.json')).json()).slice(0, 6); const items = await Promise.all(ids.map(async (id) => (await fetchTO(`https://hacker-news.firebaseio.com/v0/item/${id}.json`, 5000)).json())); return items.filter((i) => i?.title).map((i) => ({ id: 'hn_' + i.id, title: i.title, summary: `${i.score || 0} pts`, url: i.url || `https://news.ycombinator.com/item?id=${i.id}`, source: 'Hacker News', category: 'Tech', publishedAt: (i.time || 0) * 1000 })); }
+      async function fetchSpace() { const d = await (await fetchTO('https://api.spaceflightnewsapi.net/v4/articles/?limit=5')).json(); return (d.results || []).map((a) => ({ id: 'sf_' + a.id, title: a.title, summary: (a.summary || '').slice(0, 140), url: a.url, source: a.news_site || 'Spaceflight', category: 'Science', publishedAt: Date.parse(a.published_at) || Date.now() })); }
+      async function fetchDev() { const d = await (await fetchTO('https://dev.to/api/articles?top=1&per_page=5')).json(); return d.map((a) => ({ id: 'dv_' + a.id, title: a.title, summary: (a.description || '').slice(0, 140), url: a.url, source: 'Dev.to', category: 'Tech', publishedAt: Date.parse(a.published_at) || Date.now() })); }
+      async function fetchRss(u, src, cat) { const d = await (await fetchTO(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(u)}`, 8500)).json(); if (d.status !== 'ok') throw new Error('RSS'); return (d.items || []).slice(0, 6).map((it, i) => ({ id: `r_${cat}_${i}_${(it.title || '').slice(0, 12)}`, title: (it.title || '').replace(/\s*-\s*[^-]+$/, '').trim(), summary: (it.description || '').replace(/<[^>]+>/g, '').trim().slice(0, 140), url: it.link || u, source: src, category: cat, publishedAt: Date.parse(it.pubDate) || Date.now() })); }
+      async function fetchWiki() { const d = new Date(), mm = String(d.getMonth() + 1).padStart(2, '0'), dd = String(d.getDate()).padStart(2, '0'); const j = await (await fetchTO(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/events/${mm}/${dd}`)).json(); return (j.events || []).slice(0, 2).map((ev, i) => ({ id: `w_${mm}${dd}_${i}`, title: `On This Day (${ev.year}): ${ev.text.slice(0, 110)}`, summary: ev.text, url: ev.pages?.[0]?.content_urls?.mobile?.page || `https://en.wikipedia.org/wiki/${mm}_${dd}`, source: 'Wikipedia', category: 'Science', publishedAt: Date.now() - i * 60000 })); }
+
+      function updateSyncStrip() {
+        intelBadge.textContent = String(state.intelFeed.length); intelBadge.classList.toggle('hidden', !state.intelFeed.length);
+        syncSpinner.classList.toggle('spin', isSyncing);
+        if (isSyncing) { syncText.textContent = 'Scanning global channels...'; return; }
+        if (state.lastIntelTimestamp) {
+          syncText.textContent = `Updated ${state.lastIntelDate === todayKey() ? 'today' : state.lastIntelDate} ${new Date(state.lastIntelTimestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${state.intelFeed.length} stories`;
+          intelModalMeta.textContent = `${state.lastSourcesOk} sources · ${state.intelFeed.length} stories`;
+        } else syncText.textContent = 'Daily auto-update armed';
+      }
+
+      async function syncAllNews({ silent = false, announce = false } = {}) {
+        if (isSyncing) return; isSyncing = true; updateSyncStrip();
+        const jobs = [fetchRss('https://news.google.com/rss?hl=en-IN&gl=IN&ceid=IN:en', 'Google News IN', 'India'), fetchRss('https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-US&gl=US&ceid=US:en', 'World News', 'World'), fetchHN(), fetchSpace(), fetchDev(), fetchWiki()];
+        (state.customFeeds || []).forEach((u, i) => { if (u.trim()) { let l = `Feed ${i + 1}`; try { l = new URL(u).hostname.replace(/^www\./, ''); } catch {} jobs.push(fetchRss(u.trim(), l, 'Custom')); } });
+        const settled = await Promise.allSettled(jobs); let all = [], ok = 0;
+        for (const s of settled) if (s.status === 'fulfilled' && s.value.length) { ok++; all.push(...s.value); }
+        const seen = new Set(), uniq = [];
+        for (const it of all) { const k = it.title.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 48); if (!k || seen.has(k)) continue; seen.add(k); uniq.push(it); }
+        uniq.sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0));
+        isSyncing = false;
+        if (uniq.length) {
+          state.intelFeed = uniq.slice(0, 45); state.lastIntelDate = todayKey(); state.lastIntelTimestamp = Date.now(); state.lastSourcesOk = ok;
+          const snap = { date: state.lastIntelDate, count: state.intelFeed.length, sources: ok, headlines: state.intelFeed.slice(0, 8).map((x) => ({ title: x.title, source: x.source, url: x.url })) };
+          state.dailyHistory = [snap, ...(state.dailyHistory || []).filter((h) => h.date !== snap.date)].slice(0, 7);
+          saveState(); if (announce) addMessage('assistant', `Intelligence channels refreshed, ${state.userName}. ${state.intelFeed.length} stories gathered from ${ok} sources.`, [], !silent);
+        }
+        updateSyncStrip(); renderIntelPanel();
+      }
+      const needsAutoUpdate = () => state.updateIntervalHours > 0 && (!state.intelFeed.length || state.lastIntelDate !== todayKey() || (Date.now() - state.lastIntelTimestamp) / 36e5 >= state.updateIntervalHours);
+      const checkAutoUpdate = () => { if (needsAutoUpdate()) syncAllNews({ silent: true, announce: false }); };
+      setInterval(checkAutoUpdate, 30 * 60 * 1000);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkAutoUpdate(); if (wakeEnabled && !activeRec && !isSpeaking) startWakeLoop(); } });
+
+      function renderIntelPanel() {
+        if (activeIntelTab === 'archive') {
+          intelFilters.classList.add('hidden');
+          intelList.innerHTML = (state.dailyHistory || []).length ? state.dailyHistory.map((d) => `<div class="intel-card"><div class="intel-meta"><span class="src">${esc(d.date)}</span><span>${d.count} stories · ${d.sources} sources</span></div>${d.headlines.map((h) => `<div style="font-size:12px;"><a href="${esc(h.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--text);text-decoration:none;">${esc(h.title)}</a></div>`).join('')}</div>`).join('') : '<div style="text-align:center;color:var(--muted);padding:20px;">No archives yet.</div>';
+          return;
+        }
+        intelFilters.classList.remove('hidden');
+        const list = activeIntelCat === 'All' ? state.intelFeed : state.intelFeed.filter((x) => x.category === activeIntelCat);
+        intelList.innerHTML = list.length ? list.map((it, i) => `<article class="intel-card"><div class="intel-meta"><span class="src">${esc(it.source)}</span><span>${esc(it.category)} · ${timeAgo(it.publishedAt)}</span></div><h3><a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a></h3><div class="intel-actions"><a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">Read ↗</a><button data-sp="${i}">Speak</button><button data-sn="${i}">Save Note</button></div></article>`).join('') : `<div style="text-align:center;color:var(--muted);padding:20px;">${isSyncing ? 'Scanning worldwide...' : 'No stories yet. Tap Refresh All.'}</div>`;
+        intelList.querySelectorAll('[data-sp]').forEach((b) => b.onclick = () => { const it = list[+b.dataset.sp]; if (it) speak(`${it.source} reports: ${it.title}.`); });
+        intelList.querySelectorAll('[data-sn]').forEach((b) => b.onclick = () => { const it = list[+b.dataset.sn]; if (!it) return; state.notes.unshift({ id: 'n' + Date.now(), text: `[${it.source}] ${it.title}`, createdAt: Date.now() }); saveState(); renderLists(); b.textContent = 'Saved ✓'; });
+      }
+      function openIntel(cat = 'All', tab = 'live') { activeIntelCat = cat; activeIntelTab = tab; tabLive.classList.toggle('active', tab === 'live'); tabArchive.classList.toggle('active', tab === 'archive'); document.querySelectorAll('.cat-pill').forEach((b) => b.classList.toggle('active', b.dataset.cat === cat)); renderIntelPanel(); intelModal.classList.remove('hidden'); }
+
+      let angle = 0;
+      (function draw(ts) {
+        const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2;
+        ctx.clearRect(0, 0, w, h);
+        angle += status === 'thinking' || isSyncing ? 0.055 : status === 'listening' ? 0.036 : status === 'speaking' ? 0.044 : status === 'standby_wake' ? 0.018 : 0.012;
+        const pulse = status === 'listening' ? 1 + Math.sin(ts * 0.014) * 0.08 : status === 'speaking' ? 1 + Math.sin(ts * 0.018) * 0.06 : 1 + Math.sin(ts * 0.003) * 0.025;
+        const col = status === 'listening' ? '#f59e0b' : status === 'speaking' ? '#22d3ee' : status === 'standby_wake' ? '#22c55e' : '#38bdf8';
+        const g = ctx.createRadialGradient(cx, cy, 24, cx, cy, 166 * pulse);
+        g.addColorStop(0, status === 'listening' ? 'rgba(245,158,11,0.3)' : status === 'standby_wake' ? 'rgba(34,197,94,0.22)' : 'rgba(56,189,248,0.28)');
+        g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 166 * pulse, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(148,163,184,0.24)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, 146, 0, Math.PI * 2); ctx.stroke();
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(angle); ctx.strokeStyle = col; ctx.lineWidth = 5; ctx.lineCap = 'round';
+        for (let i = 0; i < 3; i++) { const s = i * ((Math.PI * 2) / 3) + 0.18; ctx.beginPath(); ctx.arc(0, 0, 112 * pulse, s, s + 1.15); ctx.stroke(); }
+        ctx.restore();
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(-angle * 1.4); ctx.strokeStyle = status === 'standby_wake' ? '#4ade80' : '#22d3ee'; ctx.globalAlpha = 0.72; ctx.lineWidth = 3;
+        for (let i = 0; i < 4; i++) { const s = i * (Math.PI / 2) + 0.25; ctx.beginPath(); ctx.arc(0, 0, 88, s, s + 0.72); ctx.stroke(); }
+        ctx.restore();
+        if (status === 'speaking' || status === 'listening') {
+          ctx.save(); ctx.translate(cx, cy); ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+          for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2 + angle * 0.4; const len = 5 + Math.abs(Math.sin(ts * 0.012 + i * 0.75)) * 16; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 68, Math.sin(a) * 68); ctx.lineTo(Math.cos(a) * (68 + len), Math.sin(a) * (68 + len)); ctx.stroke(); }
+          ctx.restore();
+        }
+        ctx.beginPath(); ctx.arc(cx, cy, 60 * pulse, 0, Math.PI * 2); ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.stroke();
+        requestAnimationFrame(draw);
+      })(0);
+
+      function renderMessage(msg) {
+        const row = document.createElement('div'); row.className = `msg-row ${msg.role}`;
+        const b = document.createElement('div'); b.className = 'bubble';
+        let html = `<div>${esc(msg.text).replace(/\n/g, '<br/>')}</div>`;
+        if (msg.actions?.length) html += `<div class="msg-actions">${msg.actions.map((a) => a.openIntel ? `<button class="action-link open-intel" style="cursor:pointer;">${esc(a.label)}</button>` : `<a class="action-link" href="${esc(a.href)}" target="_blank" rel="noopener noreferrer">${esc(a.label)} ↗</a>`).join('')}</div>`;
+        if (msg.role === 'assistant') html += `<div class="msg-meta"><span>${new Date(msg.ts || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span><button class="replay">Replay ▸</button></div>`;
+        b.innerHTML = html; b.querySelector('.replay')?.addEventListener('click', () => speak(msg.text)); b.querySelectorAll('.open-intel').forEach((btn) => btn.addEventListener('click', () => openIntel('All')));
+        row.appendChild(b); chatStream.appendChild(row);
+      }
+      function addMessage(role, text, actions = [], shouldSpeak = false) {
+        const msg = { role, text, actions, ts: Date.now() };
+        state.messages.push(msg); if (state.messages.length > 40) state.messages = state.messages.slice(-40);
+        saveState(); renderMessage(msg); chatStream.scrollTop = chatStream.scrollHeight;
+        if (role === 'assistant' && shouldSpeak) speak(text);
+      }
+
+      const fmtSec = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      function startTimer(sec, label) { timers.push({ id: 't' + Date.now(), label, endAt: Date.now() + sec * 1000 }); renderLists(); }
+      setInterval(() => { if (!timers.length) return; const now = Date.now(), k = []; for (const t of timers) { if (t.endAt <= now) { playChime('alarm'); addMessage('assistant', `Your ${t.label} has concluded, ${state.userName}.`, [], true); } else k.push(t); } timers = k; renderLists(); }, 1000);
+      function renderLists() {
+        const tot = state.notes.length + timers.length; drawerCount.textContent = String(tot); drawerCount.classList.toggle('hidden', !tot);
+        activeTimersBar.classList.toggle('hidden', !timers.length);
+        activeTimersBar.innerHTML = timers.map((t) => `<div class="timer-chip"><span>${esc(t.label)} · ${fmtSec(Math.max(0, Math.ceil((t.endAt - Date.now()) / 1000)))}</span><button data-ct="${t.id}">×</button></div>`).join('');
+        activeTimersBar.querySelectorAll('[data-ct]').forEach((b) => b.onclick = () => { timers = timers.filter((x) => x.id !== b.dataset.ct); renderLists(); });
+        drawerTimersList.innerHTML = timers.length ? timers.map((t) => `<div class="list-item"><span>${esc(t.label)}</span><span style="font-family:monospace;">${fmtSec(Math.max(0, Math.ceil((t.endAt - Date.now()) / 1000)))}</span></div>`).join('') : 'No active timers.';
+        drawerNotesList.innerHTML = state.notes.length ? state.notes.map((n) => `<div class="list-item"><span style="flex:1;">${esc(n.text)}</span><button data-dn="${n.id}" class="btn" style="padding:2px 7px;">×</button></div>`).join('') : 'No notes saved yet.';
+        drawerNotesList.querySelectorAll('[data-dn]').forEach((b) => b.onclick = () => { state.notes = state.notes.filter((x) => x.id !== b.dataset.dn); saveState(); renderLists(); });
+      }
+
+      async function fetchWeather(city) {
+        const g = await (await fetchTO(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&format=json`)).json();
+        const p = g.results?.[0]; if (!p) return { text: `I couldn't locate "${city}", ${state.userName}.` };
+        const w = (await (await fetchTO(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`)).json()).current;
+        return { text: `Outside in ${p.name}, it is currently ${w.temperature_2m} degrees Celsius, humidity ${w.relative_humidity_2m} percent, and winds at ${w.wind_speed_10m} kilometers per hour, ${state.userName}.` };
+      }
+
+      async function askAI(prompt) {
+        const top = state.intelFeed.slice(0, 5).map((x) => `- [${x.source}] ${x.title}`).join('\n');
+        const style = state.persona === 'tactical' ? 'Speak in crisp tactical HUD style.' : state.persona === 'warm' ? 'Speak warmly and casually.' : 'Speak unmistakably like Paul Bettany as J.A.R.V.I.S.: refined British butler poise, understated dry wit, calm intelligence.';
+        const sys = `You are J.A.R.V.I.S. ${style} Address user as "${state.userName}". Today is ${todayKey()}. Reply in 1-3 natural spoken sentences without markdown.\nLatest headlines:\n${top}`;
+        if (state.provider === 'gemini') {
+          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(state.apiKey)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: 'user', parts: [{ text: prompt }] }] }) });
+          if (!r.ok) throw new Error(`Gemini ${r.status}`); return (await r.json()).candidates?.[0]?.content?.parts?.[0]?.text || 'No response.';
+        }
+        const r = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.apiKey}` }, body: JSON.stringify({ model: 'gpt-4o-mini', messages: [{ role: 'system', content: sys }, { role: 'user', content: prompt }], max_tokens: 220 }) });
+        if (!r.ok) throw new Error(`OpenAI ${r.status}`); return (await r.json()).choices?.[0]?.message?.content || 'No response.';
+      }
+
+      async function handleCommand(raw, { spoken = false } = {}) {
+        const input = raw.trim(); if (!input) return;
+        addMessage('user', input); cmdInput.value = ''; setStatus('thinking', `Processing: "${input}"`); if (!spoken) playChime('ack');
+        const l = input.toLowerCase(), u = state.userName;
+        if (/^(thank you|thanks|cheers)/.test(l)) return addMessage('assistant', personaReply('thanks'), [], true);
+        if (/^(hi|hello|hey|good day)\b/.test(l) && l.length < 28) return addMessage('assistant', personaReply('greeting'), [], true);
+        if (/joke|funny|wit/.test(l)) return addMessage('assistant', personaReply('joke'), [], true);
+        if (/(update|refresh|sync)\s*(news|intel|headlines)?/.test(l)) { addMessage('assistant', `Right away, ${u}. Scanning global intelligence channels.`, [], spoken); await syncAllNews({ silent: false, announce: true }); return; }
+        if (/archive|yesterday/.test(l)) { openIntel('All', 'archive'); return addMessage('assistant', `Here is your seven-day intelligence archive, ${u}.`, [{ label: 'Open Archive', openIntel: true }], true); }
+        if (/\b(news|headlines|intel|updates?)\b/.test(l)) {
+          let cat = /india/.test(l) ? 'India' : /tech|ai/.test(l) ? 'Tech' : /science|space/.test(l) ? 'Science' : /world|global/.test(l) ? 'World' : 'All';
+          if (!state.intelFeed.length) await syncAllNews({ silent: true, announce: false });
+          const m = (cat === 'All' ? state.intelFeed : state.intelFeed.filter((x) => x.category === cat)).slice(0, 3);
+          return addMessage('assistant', m.length ? `Latest ${cat} developments, ${u}. ${m.map((x, i) => `${i + 1}: ${x.title}, via ${x.source}.`).join(' ')}` : `No cached ${cat} stories yet, ${u}.`, [{ label: 'Open Intel Feed', openIntel: true }], true);
+        }
+        if (/briefing|good morning|good afternoon|good evening/.test(l)) {
+          if (needsAutoUpdate()) await syncAllNews({ silent: true, announce: false });
+          const bat = batteryLevel !== null ? `Power reserves at ${batteryLevel} percent. ` : '';
+          const top = state.intelFeed.slice(0, 2).map((m) => m.title).join('. Also, ');
+          return addMessage('assistant', `Good day, ${u}. ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. ${bat}${state.notes.length} notes, ${timers.length} timers.` + (top ? ` Top reports: ${top}.` : ''), [{ label: 'Open Intel Feed', openIntel: true }], true);
+        }
+        if (/\btime\b/.test(l) && l.length < 36) return addMessage('assistant', `The time is ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}, ${u}.`, [], true);
+        const tm = l.match(/timer.*?(\d+)\s*(s|sec|m|min|h|hr)/i);
+        if (tm) { const q = +tm[1], unit = tm[2][0]; startTimer(unit === 'h' ? q * 3600 : unit === 'm' ? q * 60 : q, `${q}${unit} Timer`); return addMessage('assistant', `Right away, ${u}. Timer set.`, [], true); }
+        const nm = input.match(/^(?:note|remember|remind me to)[:\s]+(.+)/i);
+        if (nm) { state.notes.unshift({ id: 'n' + Date.now(), text: nm[1].trim(), createdAt: Date.now() }); saveState(); renderLists(); return addMessage('assistant', `Consider it noted, ${u}: "${nm[1].trim()}".`, [], true); }
+        const wm = input.match(/weather(?:\s+(?:in|for|at))?\s+([a-zA-Z\s,]+)\??$/i);
+        if (wm) { try { const r = await fetchWeather(wm[1].trim()); return addMessage('assistant', r.text, [], true); } catch { return addMessage('assistant', `Weather channels unavailable, ${u}.`, [], true); } }
+        if (state.provider !== 'local' && state.apiKey) { try { return addMessage('assistant', await askAI(input), [], true); } catch (e) { return addMessage('assistant', `Cloud error: ${e.message}`, [], false); } }
+        return addMessage('assistant', `I haven't been fitted with a local subroutine for "${input}", ${u}. Connect Gemini or OpenAI in Settings for full conversation.`, [{ label: `Search "${input}"`, href: `https://www.google.com/search?q=${encodeURIComponent(input)}` }], true);
+      }
+
+      if ('getBattery' in navigator) navigator.getBattery().then((b) => { batteryLevel = Math.round(b.level * 100); batteryCharging = b.charging; }).catch(() => {});
+
+      orbBtn.onclick = () => { if (isSpeaking) { speechSynthesis.cancel(); isSpeaking = false; setStatus(wakeEnabled ? 'standby_wake' : 'idle', 'Standing by.'); return; } oneShotListen(); };
+      micBtn.onclick = oneShotListen;
+      wakeToggleBtn.onclick = toggleWake;
+      voiceTestBtn.onclick = () => speak(personaReply('sample'));
+      settingsTestVoiceBtn.onclick = () => { state.persona = voicePersona.value; state.voiceURI = voiceSelect.value; state.voiceRate = +voiceRate.value; state.voicePitch = +voicePitch.value; speak(personaReply('sample')); };
+      cmdForm.onsubmit = (e) => { e.preventDefault(); handleCommand(cmdInput.value); };
+      document.querySelectorAll('.chip').forEach((b) => b.onclick = () => handleCommand(b.dataset.cmd));
+      syncNowBtn.onclick = () => syncAllNews({ silent: false, announce: true });
+      modalRefreshBtn.onclick = () => syncAllNews({ silent: false, announce: false });
+      intelBtn.onclick = () => openIntel(activeIntelCat, 'live');
+      closeIntelBtn.onclick = () => intelModal.classList.add('hidden');
+      intelModal.onclick = (e) => { if (e.target === intelModal) intelModal.classList.add('hidden'); };
+      tabLive.onclick = () => openIntel(activeIntelCat, 'live');
+      tabArchive.onclick = () => openIntel(activeIntelCat, 'archive');
+      document.querySelectorAll('.cat-pill').forEach((b) => b.onclick = () => openIntel(b.dataset.cat, 'live'));
+      speakDigestBtn.onclick = () => { const l = (activeIntelCat === 'All' ? state.intelFeed : state.intelFeed.filter((x) => x.category === activeIntelCat)).slice(0, 5); speak(l.length ? l.map((x, i) => `Number ${i + 1}: ${x.title}, via ${x.source}.`).join(' ') : 'No stories loaded yet.'); };
+      muteBtn.onclick = () => { state.muted = !state.muted; if (state.muted && 'speechSynthesis' in window) { speechSynthesis.cancel(); isSpeaking = false; } saveState(); muteIconOn.classList.toggle('hidden', state.muted); muteIconOff.classList.toggle('hidden', !state.muted); };
+      drawerBtn.onclick = () => drawerModal.classList.remove('hidden');
+      closeDrawerBtn.onclick = () => drawerModal.classList.add('hidden');
+      addNoteForm.onsubmit = (e) => { e.preventDefault(); const v = newNoteInput.value.trim(); if (!v) return; state.notes.unshift({ id: 'n' + Date.now(), text: v, createdAt: Date.now() }); newNoteInput.value = ''; saveState(); renderLists(); };
+      clearNotesBtn.onclick = () => { state.notes = []; saveState(); renderLists(); };
+      quickTimerBtn.onclick = () => { startTimer(300, '5m Timer'); drawerModal.classList.add('hidden'); };
+      settingsBtn.onclick = () => {
+        populateVoices(); voicePersona.value = state.persona || 'classic'; voiceSelect.value = state.voiceURI || '';
+        voiceRate.value = String(state.voiceRate); voiceRateVal.textContent = `${state.voiceRate}x`;
+        voicePitch.value = String(state.voicePitch); voicePitchVal.textContent = `${state.voicePitch}`;
+        userNameInput.value = state.userName; updateInterval.value = String(state.updateIntervalHours);
+        customFeedsInput.value = (state.customFeeds || []).join('\n');
+        aiProvider.value = state.provider; apiKeyInput.value = state.apiKey;
+        apiKeyGroup.classList.toggle('hidden', state.provider === 'local'); settingsModal.classList.remove('hidden');
+      };
+      aiProvider.onchange = () => apiKeyGroup.classList.toggle('hidden', aiProvider.value === 'local');
+      voiceRate.oninput = () => voiceRateVal.textContent = `${parseFloat(voiceRate.value).toFixed(2)}x`;
+      voicePitch.oninput = () => voicePitchVal.textContent = `${parseFloat(voicePitch.value).toFixed(2)}`;
+      closeSettingsBtn.onclick = () => settingsModal.classList.add('hidden');
+      saveSettingsBtn.onclick = () => {
+        state.persona = voicePersona.value; state.voiceURI = voiceSelect.value; state.voiceRate = +voiceRate.value; state.voicePitch = +voicePitch.value;
+        state.userName = userNameInput.value.trim() || 'sir'; state.updateIntervalHours = +updateInterval.value;
+        state.customFeeds = customFeedsInput.value.split('\n').map((s) => s.trim()).filter(Boolean);
+        state.provider = aiProvider.value; state.apiKey = apiKeyInput.value.trim();
+        saveState(); updateSyncStrip(); settingsModal.classList.add('hidden'); speak(`Configuration updated, ${state.userName}.`);
+      };
+      clearChatBtn.onclick = () => { state.messages = []; saveState(); chatStream.innerHTML = ''; settingsModal.classList.add('hidden'); };
+
+      muteIconOn.classList.toggle('hidden', state.muted); muteIconOff.classList.toggle('hidden', !state.muted);
+      syncWakeUI(); renderLists(); updateSyncStrip(); setStatus('idle');
+      if (!state.messages.length) addMessage('assistant', `Good day, ${state.userName}. Tap Live "Hey Jarvis" above to keep me listening for my name, or tap Test Voice to hear me speak. Daily news auto-update is standing by.`, [{ label: 'Open Intel Feed', openIntel: true }], false);
+      else state.messages.forEach(renderMessage);
+      checkAutoUpdate();
+    })();
+  </script>
+</body>
+</html>
