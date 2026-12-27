@@ -35,6 +35,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -45,6 +46,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -52,6 +54,13 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Native Android shell for J.A.R.V.I.S.
@@ -327,8 +336,9 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         recognizerIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         recognizerIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN");
         recognizerIntent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-        recognizerIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        recognizerIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
 
+        final long[] lastRmsEmit = {0L};
         speechRecognizer.setRecognitionListener(new RecognitionListener() {
             @Override
             public void onReadyForSpeech(Bundle params) {
@@ -339,7 +349,14 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             public void onBeginningOfSpeech() {}
 
             @Override
-            public void onRmsChanged(float rmsdB) {}
+            public void onRmsChanged(float rmsdB) {
+                long now = System.currentTimeMillis();
+                if (now - lastRmsEmit[0] >= 75L) {
+                    lastRmsEmit[0] = now;
+                    float norm = Math.max(0f, Math.min(1f, (rmsdB + 2f) / 12f));
+                    emitJs("window.__jarvisNativeEvent && window.__jarvisNativeEvent('asr_rms', '" + String.format(Locale.US, "%.2f", norm) + "')");
+                }
+            }
 
             @Override
             public void onBufferReceived(byte[] buffer) {}
@@ -365,6 +382,13 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
             public void onResults(Bundle results) {
                 ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                 if (matches != null && !matches.isEmpty()) {
+                    JSONArray alts = new JSONArray();
+                    for (int i = 0; i < Math.min(5, matches.size()); i++) {
+                        String m = matches.get(i);
+                        if (m != null && !m.trim().isEmpty()) alts.put(m.trim());
+                    }
+                    String safeAlts = JSONObject.quote(alts.toString());
+                    emitJs("window.__jarvisNativeEvent && window.__jarvisNativeEvent('asr_alts', " + safeAlts + ")");
                     String safe = escapeJs(matches.get(0));
                     emitJs("window.__jarvisNativeEvent && window.__jarvisNativeEvent('asr_final', '" + safe + "')");
                 }
@@ -863,20 +887,12 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
                     if ("gemini".equals(pid)) {
                         if (key.isEmpty()) { emitHttp(reqId, false, 401, "Gemini key not set"); return; }
-                        JSONObject sys = new JSONObject().put("parts", new org.json.JSONArray().put(new JSONObject().put("text", systemPrompt)));
-                        org.json.JSONArray contents = new org.json.JSONArray();
-                        for (int i = 0; i < history.length(); i++) {
-                            JSONObject h = history.getJSONObject(i);
-                            String gr = "assistant".equals(h.getString("role")) ? "model" : "user";
-                            contents.put(new JSONObject().put("role", gr).put("parts", new org.json.JSONArray().put(new JSONObject().put("text", h.getString("content")))));
+                        JSONObject res = invokeGeminiBlocking(key, systemPrompt, userPrompt, history, false);
+                        if (res.optBoolean("ok")) {
+                            emitHttp(reqId, true, 200, res.optString("text", ""));
+                        } else {
+                            emitHttp(reqId, false, res.optInt("status", 0), res.optString("error", "Gemini error"));
                         }
-                        contents.put(new JSONObject().put("role", "user").put("parts", new org.json.JSONArray().put(new JSONObject().put("text", userPrompt))));
-                        JSONObject body = new JSONObject()
-                            .put("systemInstruction", sys)
-                            .put("contents", contents)
-                            .put("generationConfig", new JSONObject().put("maxOutputTokens", 768));
-                        JSONObject hdrs = new JSONObject().put("x-goog-api-key", key);
-                        doSafeHttp(reqId, "POST", "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent", hdrs, body.toString(), "gemini");
                         return;
                     }
                     if ("claude".equals(pid)) {
@@ -897,7 +913,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                         messages.put(new JSONObject().put("role", "user").put("content", userPrompt));
                         JSONObject body = new JSONObject()
                             .put("model", "claude-sonnet-5-5")
-                            .put("max_tokens", 768)
+                            .put("max_tokens", 1024)
                             .put("system", systemPrompt)
                             .put("messages", messages);
                         JSONObject hdrs = new JSONObject()
@@ -950,12 +966,622 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                         msgs.put(history.getJSONObject(i));
                     }
                     msgs.put(new JSONObject().put("role", "user").put("content", userPrompt));
-                    JSONObject body = new JSONObject().put("model", model).put("messages", msgs).put("max_tokens", 768);
+                    JSONObject body = new JSONObject().put("model", model).put("messages", msgs).put("max_tokens", 1024);
                     doSafeHttp(reqId, "POST", url, hdrs, body.toString(), "openai_compat");
                 } catch (Exception e) {
                     emitHttp(reqId, false, 0, e.getMessage() == null ? "AI error" : e.getMessage());
                 }
             }).start();
+        }
+
+        /** v4.0 Grounded Neural AI call — returns structured JSON with web citations & latency. */
+        @JavascriptInterface
+        public void callAiGroundedAsync(String reqId, String providerId, String systemPrompt, String userPrompt, String historyJson, boolean enableWebSearch) {
+            new Thread(() -> {
+                long t0 = System.currentTimeMillis();
+                try {
+                    String pid = providerId == null ? "" : providerId.toLowerCase(Locale.ROOT).trim();
+                    String key = prefs != null ? prefs.getString("ai_key_" + pid, "").trim() : "";
+                    JSONArray history = new JSONArray();
+                    if (historyJson != null && !historyJson.trim().isEmpty()) {
+                        try {
+                            JSONArray parsed = new JSONArray(historyJson);
+                            int start = Math.max(0, parsed.length() - 10);
+                            for (int i = start; i < parsed.length(); i++) {
+                                JSONObject item = parsed.optJSONObject(i);
+                                if (item == null) continue;
+                                String r = item.optString("role", "").toLowerCase(Locale.ROOT);
+                                String c = item.optString("content", "").trim();
+                                if (c.isEmpty() || (!"user".equals(r) && !"assistant".equals(r))) continue;
+                                if (c.length() > 1600) c = c.substring(0, 1600);
+                                history.put(new JSONObject().put("role", r).put("content", c));
+                            }
+                        } catch (Exception ignored) {
+                        }
+                    }
+
+                    if ("gemini".equals(pid)) {
+                        if (key.isEmpty()) { emitHttp(reqId, false, 401, "Gemini key not set"); return; }
+                        JSONObject res = invokeGeminiBlocking(key, systemPrompt, userPrompt, history, enableWebSearch);
+                        long ms = System.currentTimeMillis() - t0;
+                        if (res.optBoolean("ok")) {
+                            res.put("latencyMs", ms);
+                            emitHttp(reqId, true, 200, res.toString());
+                        } else {
+                            emitHttp(reqId, false, res.optInt("status", 0), res.optString("error", "Gemini error"));
+                        }
+                        return;
+                    }
+
+                    // Delegate other providers and wrap result in structured envelope
+                    JSONObject envelope = invokeNonGeminiBlocking(pid, key, systemPrompt, userPrompt, history);
+                    long ms = System.currentTimeMillis() - t0;
+                    if (envelope.optBoolean("ok")) {
+                        envelope.put("latencyMs", ms);
+                        emitHttp(reqId, true, 200, envelope.toString());
+                    } else {
+                        emitHttp(reqId, false, envelope.optInt("status", 0), envelope.optString("error", "Provider error"));
+                    }
+                } catch (Exception e) {
+                    emitHttp(reqId, false, 0, e.getMessage() == null ? "Grounded AI error" : e.getMessage());
+                }
+            }).start();
+        }
+
+        /** v4.0 Parallel multi-engine live web search (DuckDuckGo Lite + Instant Answer + Wikipedia + arXiv). */
+        @JavascriptInterface
+        public void webSearchAsync(String reqId, String query) {
+            new Thread(() -> {
+                long t0 = System.currentTimeMillis();
+                String q = query == null ? "" : query.trim();
+                if (q.length() < 2) {
+                    emitHttp(reqId, false, 400, "Query too short");
+                    return;
+                }
+                ExecutorService pool = Executors.newFixedThreadPool(4);
+                try {
+                    Future<JSONArray> ddgLiteF = pool.submit(() -> searchDuckDuckGoLite(q));
+                    Future<JSONArray> ddgInstantF = pool.submit(() -> searchDuckDuckGoInstant(q));
+                    Future<JSONArray> wikiF = pool.submit(() -> searchWikipedia(q));
+                    Future<JSONArray> arxivF = pool.submit(() -> searchArxiv(q));
+
+                    JSONArray merged = new JSONArray();
+                    Set<String> seenUrls = new HashSet<>();
+                    appendUniqueResults(merged, seenUrls, safeFutureGet(ddgInstantF, 6), 2);
+                    appendUniqueResults(merged, seenUrls, safeFutureGet(wikiF, 6), 3);
+                    appendUniqueResults(merged, seenUrls, safeFutureGet(ddgLiteF, 8), 5);
+                    appendUniqueResults(merged, seenUrls, safeFutureGet(arxivF, 6), 2);
+
+                    JSONObject out = new JSONObject()
+                        .put("ok", merged.length() > 0)
+                        .put("query", q)
+                        .put("latencyMs", System.currentTimeMillis() - t0)
+                        .put("count", merged.length())
+                        .put("results", merged);
+                    emitHttp(reqId, true, 200, out.toString());
+                } catch (Exception e) {
+                    emitHttp(reqId, false, 0, e.getMessage() == null ? "Web search error" : e.getMessage());
+                } finally {
+                    pool.shutdownNow();
+                }
+            }).start();
+        }
+
+        /** v4.0 Safe HTTPS webpage reader for live summarization inside JARVIS HUD. */
+        @JavascriptInterface
+        public void fetchPageSummaryAsync(String reqId, String urlStr) {
+            new Thread(() -> {
+                long t0 = System.currentTimeMillis();
+                try {
+                    JSONObject page = readCleanWebPage(urlStr);
+                    page.put("latencyMs", System.currentTimeMillis() - t0);
+                    emitHttp(reqId, page.optBoolean("ok"), page.optInt("status", 200), page.toString());
+                } catch (Exception e) {
+                    emitHttp(reqId, false, 0, e.getMessage() == null ? "Page fetch error" : e.getMessage());
+                }
+            }).start();
+        }
+
+        /** v4.0 Live API Provider Connection Health Check with latency reporting. */
+        @JavascriptInterface
+        public void testProviderAsync(String reqId, String providerId) {
+            new Thread(() -> {
+                long t0 = System.currentTimeMillis();
+                String pid = providerId == null ? "" : providerId.toLowerCase(Locale.ROOT).trim();
+                String key = prefs != null ? prefs.getString("ai_key_" + pid, "").trim() : "";
+                try {
+                    JSONObject res;
+                    if ("gemini".equals(pid)) {
+                        if (key.isEmpty()) { emitHttp(reqId, false, 401, "API key not configured"); return; }
+                        res = invokeGeminiBlocking(key, "You are a health check.", "Reply with exactly: ONLINE", new JSONArray(), false);
+                    } else {
+                        res = invokeNonGeminiBlocking(pid, key, "You are a health check.", "Reply with exactly: ONLINE", new JSONArray());
+                    }
+                    long ms = System.currentTimeMillis() - t0;
+                    JSONObject report = new JSONObject()
+                        .put("ok", res.optBoolean("ok"))
+                        .put("provider", pid)
+                        .put("model", res.optString("model", pid))
+                        .put("latencyMs", ms)
+                        .put("status", res.optInt("status", res.optBoolean("ok") ? 200 : 0))
+                        .put("detail", res.optBoolean("ok") ? res.optString("text", "ONLINE") : res.optString("error", "Connection failed"));
+                    emitHttp(reqId, res.optBoolean("ok"), report.optInt("status"), report.toString());
+                } catch (Exception e) {
+                    emitHttp(reqId, false, 0, e.getMessage() == null ? "Health check failed" : e.getMessage());
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public String getCapabilitiesJson() {
+            try {
+                return new JSONObject()
+                    .put("version", "4.0.0")
+                    .put("codename", "NEURAL PRIME")
+                    .put("webSearch", true)
+                    .put("pageReader", true)
+                    .put("googleSearchGrounding", true)
+                    .put("multiHypothesisAsr", true)
+                    .put("micRmsTelemetry", true)
+                    .put("visionCameraX", true)
+                    .put("ttsReady", ttsReady)
+                    .put("sdkInt", Build.VERSION.SDK_INT)
+                    .put("providers", new JSONArray(getConfiguredProvidersJson()))
+                    .toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+    }
+
+    private JSONObject invokeGeminiBlocking(String apiKey, String sysPrompt, String userPrompt, JSONArray history, boolean enableWebSearch) {
+        String[] models = {"gemini-2.5-flash", "gemini-2.0-flash"};
+        int lastStatus = 0;
+        String lastError = "Gemini unavailable";
+        for (String model : models) {
+            boolean[] modes = enableWebSearch ? new boolean[]{true, false} : new boolean[]{false};
+            for (boolean useSearch : modes) {
+                try {
+                    JSONObject sys = new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sysPrompt)));
+                    JSONArray contents = new JSONArray();
+                    for (int i = 0; i < history.length(); i++) {
+                        JSONObject h = history.getJSONObject(i);
+                        String gr = "assistant".equals(h.getString("role")) ? "model" : "user";
+                        contents.put(new JSONObject().put("role", gr).put("parts", new JSONArray().put(new JSONObject().put("text", h.getString("content")))));
+                    }
+                    contents.put(new JSONObject().put("role", "user").put("parts", new JSONArray().put(new JSONObject().put("text", userPrompt))));
+                    JSONObject body = new JSONObject()
+                        .put("systemInstruction", sys)
+                        .put("contents", contents)
+                        .put("generationConfig", new JSONObject().put("maxOutputTokens", 1024));
+                    if (useSearch) {
+                        body.put("tools", new JSONArray().put(new JSONObject().put("google_search", new JSONObject())));
+                    }
+                    JSONObject hdrs = new JSONObject().put("x-goog-api-key", apiKey);
+                    String url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent";
+                    HttpResp resp = executeSafeHttpBlocking("POST", url, hdrs, body.toString(), 22000, 524288);
+                    lastStatus = resp.code;
+                    if (!resp.ok) {
+                        lastError = resp.body.length() > 160 ? resp.body.substring(0, 160) : resp.body;
+                        continue;
+                    }
+                    JSONObject j = new JSONObject(resp.body);
+                    JSONObject cand = j.getJSONArray("candidates").getJSONObject(0);
+                    JSONArray parts = cand.getJSONObject("content").getJSONArray("parts");
+                    StringBuilder sb = new StringBuilder();
+                    for (int i = 0; i < parts.length(); i++) {
+                        JSONObject p = parts.getJSONObject(i);
+                        if (p.has("text")) {
+                            if (sb.length() > 0) sb.append("\n");
+                            sb.append(p.optString("text", "").trim());
+                        }
+                    }
+                    String text = sb.toString().trim();
+                    if (text.isEmpty()) continue;
+
+                    JSONArray sources = new JSONArray();
+                    boolean webGrounded = false;
+                    JSONObject grounding = cand.optJSONObject("groundingMetadata");
+                    if (grounding != null) {
+                        JSONArray chunks = grounding.optJSONArray("groundingChunks");
+                        if (chunks != null) {
+                            Set<String> seen = new HashSet<>();
+                            for (int i = 0; i < chunks.length() && sources.length() < 6; i++) {
+                                JSONObject web = chunks.optJSONObject(i) == null ? null : chunks.optJSONObject(i).optJSONObject("web");
+                                if (web == null) continue;
+                                String uri = web.optString("uri", "").trim();
+                                String title = web.optString("title", "").trim();
+                                if (!uri.isEmpty() && seen.add(uri)) {
+                                    sources.put(new JSONObject()
+                                        .put("title", title.isEmpty() ? uri : title)
+                                        .put("url", uri)
+                                        .put("source", title.isEmpty() ? "Web" : title));
+                                }
+                            }
+                        }
+                        JSONArray queries = grounding.optJSONArray("webSearchQueries");
+                        webGrounded = (sources.length() > 0) || (queries != null && queries.length() > 0);
+                    }
+                    return new JSONObject()
+                        .put("ok", true)
+                        .put("status", 200)
+                        .put("provider", "gemini")
+                        .put("model", model)
+                        .put("webGrounded", webGrounded)
+                        .put("sources", sources)
+                        .put("text", text);
+                } catch (Exception e) {
+                    lastError = e.getMessage() == null ? "Gemini parse error" : e.getMessage();
+                }
+            }
+        }
+        try {
+            return new JSONObject().put("ok", false).put("status", lastStatus).put("error", lastError);
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+
+    private JSONObject invokeNonGeminiBlocking(String pid, String key, String sysPrompt, String userPrompt, JSONArray history) {
+        try {
+            if ("claude".equals(pid)) {
+                if (key.isEmpty()) return new JSONObject().put("ok", false).put("status", 401).put("error", "Claude key not set");
+                JSONArray messages = new JSONArray();
+                String prevRole = "";
+                for (int i = 0; i < history.length(); i++) {
+                    JSONObject h = history.getJSONObject(i);
+                    String r = h.getString("role");
+                    if (messages.length() == 0 && !"user".equals(r)) continue;
+                    if (r.equals(prevRole)) continue;
+                    messages.put(new JSONObject().put("role", r).put("content", h.getString("content")));
+                    prevRole = r;
+                }
+                if ("user".equals(prevRole) && messages.length() > 0) messages.remove(messages.length() - 1);
+                messages.put(new JSONObject().put("role", "user").put("content", userPrompt));
+                JSONObject body = new JSONObject()
+                    .put("model", "claude-sonnet-5-5")
+                    .put("max_tokens", 1024)
+                    .put("system", sysPrompt)
+                    .put("messages", messages);
+                JSONObject hdrs = new JSONObject().put("x-api-key", key).put("anthropic-version", "2026-10-21");
+                HttpResp resp = executeSafeHttpBlocking("POST", "https://api.anthropic.com/v1/messages", hdrs, body.toString(), 22000, 524288);
+                if (!resp.ok) return new JSONObject().put("ok", false).put("status", resp.code).put("error", truncateErr(resp.body));
+                JSONArray arr = new JSONObject(resp.body).getJSONArray("content");
+                StringBuilder out = new StringBuilder();
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject part = arr.getJSONObject(i);
+                    if ("text".equals(part.optString("type"))) out.append(part.optString("text"));
+                }
+                return new JSONObject().put("ok", true).put("status", 200).put("provider", pid).put("model", "claude-sonnet-5-5").put("webGrounded", false).put("sources", new JSONArray()).put("text", out.toString().trim());
+            }
+
+            String url;
+            String model;
+            JSONObject hdrs = new JSONObject();
+            if ("deepseek".equals(pid)) { url = "https://api.deepseek.com/chat/completions"; model = "deepseek-flash"; }
+            else if ("openai".equals(pid)) { url = "https://api.openai.com/v1/chat/completions"; model = "gpt-4o-mini"; }
+            else if ("groq".equals(pid)) { url = "https://api.groq.com/openai/v1/chat/completions"; model = "openai/gpt-oss-120b"; }
+            else if ("openrouter".equals(pid)) {
+                url = "https://openrouter.ai/api/v1/chat/completions";
+                model = "openrouter/free";
+                hdrs.put("HTTP-Referer", "https://github.com/badaura67/jarvis-assistant");
+                hdrs.put("X-Title", "JARVIS");
+            } else if ("mistral".equals(pid)) { url = "https://api.mistral.ai/v1/chat/completions"; model = "mistral-small-latest"; }
+            else if ("custom".equals(pid)) {
+                String base = prefs != null ? prefs.getString("ai_custom_url", "").trim() : "";
+                if (base.isEmpty()) return new JSONObject().put("ok", false).put("status", 400).put("error", "Custom AI URL not set");
+                while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+                url = base.endsWith("/chat/completions") ? base : base + "/chat/completions";
+                String cm = prefs != null ? prefs.getString("ai_custom_model", "").trim() : "";
+                model = cm.isEmpty() ? "gpt-4o-mini" : cm;
+            } else {
+                return new JSONObject().put("ok", false).put("status", 400).put("error", "Unknown provider: " + pid);
+            }
+            if (!"custom".equals(pid) && key.isEmpty()) {
+                return new JSONObject().put("ok", false).put("status", 401).put("error", pid + " key not set");
+            }
+            if (!key.isEmpty()) hdrs.put("Authorization", "Bearer " + key);
+            JSONArray msgs = new JSONArray().put(new JSONObject().put("role", "system").put("content", sysPrompt));
+            for (int i = 0; i < history.length(); i++) msgs.put(history.getJSONObject(i));
+            msgs.put(new JSONObject().put("role", "user").put("content", userPrompt));
+            JSONObject body = new JSONObject().put("model", model).put("messages", msgs).put("max_tokens", 1024);
+            HttpResp resp = executeSafeHttpBlocking("POST", url, hdrs, body.toString(), 22000, 524288);
+            if (!resp.ok) return new JSONObject().put("ok", false).put("status", resp.code).put("error", truncateErr(resp.body));
+            String text = new JSONObject(resp.body).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim();
+            return new JSONObject().put("ok", true).put("status", 200).put("provider", pid).put("model", model).put("webGrounded", false).put("sources", new JSONArray()).put("text", text);
+        } catch (Exception e) {
+            try { return new JSONObject().put("ok", false).put("status", 0).put("error", e.getMessage() == null ? "AI error" : e.getMessage()); }
+            catch (Exception ignored) { return new JSONObject(); }
+        }
+    }
+
+    private static String truncateErr(String s) {
+        if (s == null) return "HTTP error";
+        return s.length() > 180 ? s.substring(0, 180) : s;
+    }
+
+    private static JSONArray safeFutureGet(Future<JSONArray> f, int timeoutSec) {
+        try {
+            return f.get(timeoutSec, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            return new JSONArray();
+        }
+    }
+
+    private static void appendUniqueResults(JSONArray dest, Set<String> seenUrls, JSONArray src, int limit) {
+        if (src == null) return;
+        int added = 0;
+        for (int i = 0; i < src.length() && added < limit; i++) {
+            JSONObject o = src.optJSONObject(i);
+            if (o == null) continue;
+            String u = o.optString("url", "").trim();
+            String key = u.isEmpty() ? o.optString("title", "") : u;
+            if (key.isEmpty() || !seenUrls.add(key)) continue;
+            dest.put(o);
+            added++;
+        }
+    }
+
+    private JSONArray searchDuckDuckGoInstant(String query) {
+        JSONArray out = new JSONArray();
+        try {
+            String url = "https://api.duckduckgo.com/?q=" + URLEncoder.encode(query, "UTF-8") + "&format=json&no_html=1&skip_disambig=1";
+            HttpResp resp = executeSafeHttpBlocking("GET", url, null, null, 7000, 262144);
+            if (!resp.ok) return out;
+            JSONObject d = new JSONObject(resp.body);
+            String abs = stripInjectionText(d.optString("AbstractText", "").trim());
+            if (abs.isEmpty()) abs = stripInjectionText(d.optString("Answer", "").trim());
+            if (!abs.isEmpty()) {
+                out.put(new JSONObject()
+                    .put("title", d.optString("Heading", query))
+                    .put("snippet", abs.length() > 360 ? abs.substring(0, 360) : abs)
+                    .put("url", d.optString("AbstractURL", ""))
+                    .put("source", d.optString("AbstractSource", "DuckDuckGo")));
+            }
+            JSONArray related = d.optJSONArray("RelatedTopics");
+            if (related != null) {
+                for (int i = 0; i < related.length() && out.length() < 3; i++) {
+                    JSONObject item = related.optJSONObject(i);
+                    if (item == null) continue;
+                    String txt = stripInjectionText(item.optString("Text", "").trim());
+                    String link = item.optString("FirstURL", "").trim();
+                    if (!txt.isEmpty() && !link.isEmpty()) {
+                        out.put(new JSONObject()
+                            .put("title", txt.length() > 72 ? txt.substring(0, 72) + "..." : txt)
+                            .put("snippet", txt.length() > 260 ? txt.substring(0, 260) : txt)
+                            .put("url", link)
+                            .put("source", "DuckDuckGo"));
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    private JSONArray searchDuckDuckGoLite(String query) {
+        JSONArray out = new JSONArray();
+        try {
+            String url = "https://lite.duckduckgo.com/lite/?q=" + URLEncoder.encode(query, "UTF-8");
+            JSONObject hdrs = new JSONObject().put("Accept", "text/html");
+            HttpResp resp = executeSafeHttpBlocking("GET", url, hdrs, null, 9000, 327680);
+            if (!resp.ok || resp.body == null) return out;
+            Pattern linkPat = Pattern.compile("<a[^>]+class=[\"']result-link[\"'][^>]*href=[\"']([^\"']+)[\"'][^>]*>([\\s\\S]*?)</a>", Pattern.CASE_INSENSITIVE);
+            Pattern snipPat = Pattern.compile("<td[^>]+class=[\"']result-snippet[\"'][^>]*>([\\s\\S]*?)</td>", Pattern.CASE_INSENSITIVE);
+            Matcher lm = linkPat.matcher(resp.body);
+            Matcher sm = snipPat.matcher(resp.body);
+            while (lm.find() && out.length() < 5) {
+                String href = decodeHtmlEntities(lm.group(1)).trim();
+                if (href.contains("uddg=")) {
+                    try {
+                        int idx = href.indexOf("uddg=");
+                        String enc = href.substring(idx + 5);
+                        int amp = enc.indexOf('&');
+                        if (amp > 0) enc = enc.substring(0, amp);
+                        href = java.net.URLDecoder.decode(enc, "UTF-8");
+                    } catch (Exception ignored) {}
+                }
+                if (!href.startsWith("https://") && !href.startsWith("http://")) continue;
+                String title = cleanHtmlText(lm.group(2));
+                String snippet = sm.find() ? cleanHtmlText(sm.group(1)) : "";
+                if (title.isEmpty()) continue;
+                out.put(new JSONObject()
+                    .put("title", stripInjectionText(title))
+                    .put("snippet", stripInjectionText(snippet.length() > 300 ? snippet.substring(0, 300) : snippet))
+                    .put("url", href)
+                    .put("source", "Web Search"));
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    private JSONArray searchWikipedia(String query) {
+        JSONArray out = new JSONArray();
+        try {
+            String searchUrl = "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + URLEncoder.encode(query, "UTF-8") + "&format=json&srlimit=3";
+            HttpResp resp = executeSafeHttpBlocking("GET", searchUrl, null, null, 7000, 262144);
+            if (!resp.ok) return out;
+            JSONArray hits = new JSONObject(resp.body).optJSONObject("query") == null
+                ? null : new JSONObject(resp.body).optJSONObject("query").optJSONArray("search");
+            if (hits == null) return out;
+            for (int i = 0; i < hits.length() && i < 3; i++) {
+                JSONObject h = hits.optJSONObject(i);
+                if (h == null) continue;
+                String title = h.optString("title", "").trim();
+                String snip = cleanHtmlText(h.optString("snippet", ""));
+                if (title.isEmpty()) continue;
+                out.put(new JSONObject()
+                    .put("title", title)
+                    .put("snippet", stripInjectionText(snip))
+                    .put("url", "https://en.wikipedia.org/wiki/" + URLEncoder.encode(title.replace(' ', '_'), "UTF-8"))
+                    .put("source", "Wikipedia"));
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    private JSONArray searchArxiv(String query) {
+        JSONArray out = new JSONArray();
+        try {
+            String url = "https://export.arxiv.org/api/query?search_query=all:" + URLEncoder.encode(query, "UTF-8") + "&start=0&max_results=2";
+            HttpResp resp = executeSafeHttpBlocking("GET", url, null, null, 8000, 262144);
+            if (!resp.ok || resp.body == null) return out;
+            Pattern entryPat = Pattern.compile("<entry>([\\s\\S]*?)</entry>", Pattern.CASE_INSENSITIVE);
+            Pattern titlePat = Pattern.compile("<title>([\\s\\S]*?)</title>", Pattern.CASE_INSENSITIVE);
+            Pattern sumPat = Pattern.compile("<summary>([\\s\\S]*?)</summary>", Pattern.CASE_INSENSITIVE);
+            Pattern idPat = Pattern.compile("<id>([\\s\\S]*?)</id>", Pattern.CASE_INSENSITIVE);
+            Matcher em = entryPat.matcher(resp.body);
+            while (em.find() && out.length() < 2) {
+                String block = em.group(1);
+                Matcher tm = titlePat.matcher(block);
+                Matcher sm = sumPat.matcher(block);
+                Matcher im = idPat.matcher(block);
+                String t = tm.find() ? cleanHtmlText(tm.group(1)) : "";
+                String s = sm.find() ? cleanHtmlText(sm.group(1)) : "";
+                String link = im.find() ? im.group(1).trim() : "";
+                if (!t.isEmpty() && !s.isEmpty()) {
+                    out.put(new JSONObject()
+                        .put("title", stripInjectionText(t))
+                        .put("snippet", stripInjectionText(s.length() > 280 ? s.substring(0, 280) : s))
+                        .put("url", link)
+                        .put("source", "arXiv"));
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    private JSONObject readCleanWebPage(String urlStr) throws Exception {
+        JSONObject out = new JSONObject();
+        if (urlStr == null || urlStr.trim().isEmpty()) {
+            return out.put("ok", false).put("status", 400).put("error", "Empty URL");
+        }
+        String u = urlStr.trim();
+        if (!u.startsWith("https://")) {
+            if (u.startsWith("http://")) u = "https://" + u.substring(7);
+            else u = "https://" + u;
+        }
+        URL parsed = new URL(u);
+        if (!"https".equalsIgnoreCase(parsed.getProtocol()) || isForbiddenHost(parsed.getHost())) {
+            return out.put("ok", false).put("status", 403).put("error", "Blocked local/private or non-HTTPS host");
+        }
+        JSONObject hdrs = new JSONObject().put("Accept", "text/html,application/xhtml+xml,text/plain");
+        HttpResp resp = executeSafeHttpBlocking("GET", u, hdrs, null, 10000, 393216);
+        if (!resp.ok) {
+            return out.put("ok", false).put("status", resp.code).put("error", "HTTP " + resp.code);
+        }
+        String html = resp.body == null ? "" : resp.body;
+        String title = "";
+        Matcher tm = Pattern.compile("<title[^>]*>([\\s\\S]*?)</title>", Pattern.CASE_INSENSITIVE).matcher(html);
+        if (tm.find()) title = cleanHtmlText(tm.group(1));
+        String cleaned = html
+            .replaceAll("(?is)<script[^>]*>[\\s\\S]*?</script>", " ")
+            .replaceAll("(?is)<style[^>]*>[\\s\\S]*?</style>", " ")
+            .replaceAll("(?is)<noscript[^>]*>[\\s\\S]*?</noscript>", " ")
+            .replaceAll("(?is)<svg[^>]*>[\\s\\S]*?</svg>", " ")
+            .replaceAll("(?is)<nav[^>]*>[\\s\\S]*?</nav>", " ")
+            .replaceAll("(?is)<footer[^>]*>[\\s\\S]*?</footer>", " ")
+            .replaceAll("(?is)<!--[\\s\\S]*?-->", " ");
+        String plain = cleanHtmlText(cleaned);
+        boolean injection = Pattern.compile("(?i)(ignore (?:all |previous |prior )?instructions|system prompt|override rules|jailbreak)").matcher(plain).find();
+        plain = stripInjectionText(plain);
+        int words = plain.isEmpty() ? 0 : plain.split("\\s+").length;
+        String excerpt = plain.length() > 3800 ? plain.substring(0, 3800) + "..." : plain;
+        return out.put("ok", !plain.isEmpty())
+            .put("status", 200)
+            .put("url", u)
+            .put("title", title.isEmpty() ? parsed.getHost() : title)
+            .put("excerpt", excerpt)
+            .put("wordCount", words)
+            .put("injectionWarning", injection);
+    }
+
+    private static String stripInjectionText(String s) {
+        if (s == null) return "";
+        return s.replaceAll("(?i)(ignore (?:all |previous |prior )?instructions[^.!\\n]*[.!\\n]?|system prompt[^.!\\n]*[.!\\n]?|jailbreak[^.!\\n]*[.!\\n]?)", "[filtered]");
+    }
+
+    private static String cleanHtmlText(String s) {
+        if (s == null) return "";
+        return decodeHtmlEntities(s.replaceAll("<[^>]+>", " ")).replaceAll("\\s+", " ").trim();
+    }
+
+    private static String decodeHtmlEntities(String s) {
+        if (s == null) return "";
+        return s.replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace("&apos;", "'")
+            .replace("&nbsp;", " ")
+            .replace("&#x27;", "'");
+    }
+
+    private static final class HttpResp {
+        final boolean ok;
+        final int code;
+        final String body;
+        HttpResp(boolean ok, int code, String body) {
+            this.ok = ok;
+            this.code = code;
+            this.body = body;
+        }
+    }
+
+    private HttpResp executeSafeHttpBlocking(String method, String urlStr, JSONObject extraHeaders, String bodyStr, int readTimeoutMs, int maxBytes) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlStr);
+            if (!"https".equalsIgnoreCase(url.getProtocol())) return new HttpResp(false, 403, "Only HTTPS allowed");
+            if (isForbiddenHost(url.getHost())) return new HttpResp(false, 403, "Blocked private/local host");
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setRequestMethod(method);
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(readTimeoutMs);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) JARVIS-Neural/4.0");
+            conn.setRequestProperty("Accept", "application/json, application/xml, text/xml, text/html, */*");
+            if (extraHeaders != null) {
+                Iterator<String> keys = extraHeaders.keys();
+                while (keys.hasNext()) {
+                    String k = keys.next();
+                    conn.setRequestProperty(k, extraHeaders.optString(k, ""));
+                }
+            }
+            if (bodyStr != null) {
+                conn.setDoOutput(true);
+                conn.setRequestProperty("Content-Type", "application/json");
+                byte[] out = bodyStr.getBytes(StandardCharsets.UTF_8);
+                try (OutputStream os = conn.getOutputStream()) { os.write(out); }
+            }
+            int code = conn.getResponseCode();
+            if (code >= 300 && code < 400) {
+                String loc = conn.getHeaderField("Location");
+                if (loc != null && loc.startsWith("https://") && !isForbiddenHost(new URL(loc).getHost())) {
+                    conn.disconnect();
+                    return executeSafeHttpBlocking("GET", loc, extraHeaders, null, readTimeoutMs, maxBytes);
+                }
+            }
+            InputStream is = code >= 200 && code < 400 ? conn.getInputStream() : conn.getErrorStream();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            if (is != null) {
+                byte[] buf = new byte[4096];
+                int n, total = 0;
+                while ((n = is.read(buf)) != -1 && total < maxBytes) {
+                    bos.write(buf, 0, n);
+                    total += n;
+                }
+                is.close();
+            }
+            return new HttpResp(code >= 200 && code < 300, code, bos.toString("UTF-8"));
+        } catch (Exception e) {
+            return new HttpResp(false, 0, e.getMessage() == null ? "Network error" : e.getMessage());
+        } finally {
+            if (conn != null) conn.disconnect();
         }
     }
 

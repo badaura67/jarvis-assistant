@@ -1,7 +1,7 @@
 {
-  "name": "J.A.R.V.I.S. Mobile AI Assistant",
+  "name": "J.A.R.V.I.S. v4.0 Neural AI",
   "short_name": "J.A.R.V.I.S.",
-  "description": "Voice-first phone AI assistant with Obsidian & Liquid Glass UI, Vision HUD, timers, notes, weather, phone shortcuts, and optional Gemini/OpenAI brain.",
+  "description": "High-level personal AI assistant with Cognitive Spell/Intent Inference, Live Web Search & Reader, Gemini 2.5 Grounding, Neural API Hub, and Vision HUD.",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "portrait",

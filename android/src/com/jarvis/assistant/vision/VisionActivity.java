@@ -749,7 +749,7 @@ public final class VisionActivity extends AppCompatActivity {
         hdr.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView title = new TextView(this);
-        title.setText("ASK JARVIS · LIVE VISION");
+        title.setText("ASK JARVIS · v4.0 NEURAL");
         title.setTextColor(Color.parseColor("#6EE7B7"));
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
         title.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
@@ -757,7 +757,7 @@ public final class VisionActivity extends AppCompatActivity {
         hdr.addView(title);
 
         askStatusPill = new TextView(this);
-        askStatusPill.setText(sceneQA.hasCloudVisionKey() ? "AI VISION READY" : "ON-DEVICE READY");
+        askStatusPill.setText(sceneQA.hasCloudVisionKey() ? "WEB VISION READY" : "ON-DEVICE + WEB");
         askStatusPill.setTextColor(Color.parseColor("#4ADE80"));
         askStatusPill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.8f);
         askStatusPill.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);

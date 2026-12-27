@@ -79,10 +79,14 @@ public final class VisionSceneQA {
      */
     public QaResult answer(String question, Bitmap frameCopy,
                            List<TrackedObject> tracks, List<VisionEvent> recentEvents) {
-        String q = question == null ? "" : question.trim();
-        if (q.isEmpty()) {
+        String rawQ = question == null ? "" : question.trim();
+        if (rawQ.isEmpty()) {
             return new QaResult("Standing by, sir. Ask me anything about the live camera view.", "ON-DEVICE", false, -1);
         }
+
+        // Cognitive correction for sloppy spelling / speech-recognition errors in Vision mode
+        String q = normalizeVisionQuery(rawQ);
+        boolean wasCorrected = !q.equalsIgnoreCase(rawQ);
 
         int requestedLock = maybeResolveTrackLock(q, tracks);
         String telemetry = buildTelemetrySummary(tracks, recentEvents);
@@ -95,7 +99,7 @@ public final class VisionSceneQA {
                     String msg = String.format(Locale.ROOT,
                         "Tracking %s (%s), confidence %.0f%%. Status: %s, direction %s, approximate speed %.2f u/s.",
                         t.label, t.tag(), t.score * 100f, t.movementStatus, t.direction, t.speedPerSec);
-                    return new QaResult(msg, "TRACKER", t.uncertain, requestedLock);
+                    return new QaResult(msg, wasCorrected ? "TRACKER · AUTO-FIXED" : "TRACKER", t.uncertain, requestedLock);
                 }
             }
         }
@@ -104,12 +108,14 @@ public final class VisionSceneQA {
         if (frameCopy != null && !frameCopy.isRecycled() && hasCloudVisionKey()) {
             String base64Jpeg = encodeScaledJpeg(frameCopy, 1024, 82);
             if (!base64Jpeg.isEmpty()) {
-                String sys = "You are J.A.R.V.I.S. Vision, a calm, intelligent, concise British personal AI assistant analyzing a LIVE camera frame. "
+                String sys = "You are J.A.R.V.I.S. Vision v4.0 NEURAL PRIME, a calm, ultra-capable British AI assistant analyzing a LIVE camera frame. "
+                    + "The user's raw speech or typing may contain typos or ASR mistakes — ALWAYS infer what they truly meant and what action they want, and respond directly without pedantically lecturing about spelling. "
                     + "You can answer ANYTHING the user asks while in Vision mode — whether about the camera image, an exact product/item, or a general question. "
                     + "When identifying an object, use the visible image details (and web search grounding if available) to determine the EXACT thing it is (specific type, brand, model, or variety when discernible). "
                     + "When the user asks to measure, size, weigh, or identify an object, always provide realistic approximate dimensions (length/height/width in cm and inches) and approximate weight (in g or kg and oz/lb), clearly calling them visual or typical-spec estimates. "
                     + "If a detail is obscured or cannot be verified, say so honestly rather than fabricating facts. "
                     + "Do not infer a person's private identity or intent. Keep replies natural for voice playback (2-4 crisp sentences).\n\n"
+                    + (wasCorrected ? ("RAW UTTERANCE: \"" + rawQ + "\"\nINTERPRETED INTENT: \"" + q + "\"\n\n") : "")
                     + telemetry;
 
                 QaResult cloud = tryCloudVision(q, sys, base64Jpeg, requestedLock);
@@ -119,8 +125,12 @@ public final class VisionSceneQA {
             }
         }
 
-        // On-device grounded visual evidence fallback (zero fabrication)
-        return answerOnDevice(q, frameCopy, tracks, recentEvents, requestedLock);
+        // On-device grounded visual evidence + zero-key live web lookup fallback
+        QaResult local = answerOnDevice(q, frameCopy, tracks, recentEvents, requestedLock);
+        if (wasCorrected) {
+            return new QaResult("[Assumed: \"" + q + "\"] " + local.answer, local.source + " · AUTO-FIXED", local.uncertain, local.lockTrackId);
+        }
+        return local;
     }
 
     private QaResult tryCloudVision(String question, String systemPrompt, String base64Jpeg, int lockId) {
@@ -413,8 +423,29 @@ public final class VisionSceneQA {
                 "ON-DEVICE · ESTIMATE", true, target.id);
         }
 
+        // 5c. Live zero-key Web Lookup for exact item info or general questions in Vision mode
+        boolean asksWebOrGeneral = l.contains("web") || l.contains("google") || l.contains("search")
+            || l.contains("exact") || l.contains("wikipedia") || l.contains("about") || l.contains("who is")
+            || l.contains("what is ") || l.contains("explain ") || l.contains("tell me");
+        if (asksWebOrGeneral) {
+            String webTerm = extractVisionWebTerm(question, list);
+            if (!webTerm.isEmpty()) {
+                String webAns = lookupWebZeroKey(webTerm);
+                if (webAns != null && !webAns.isEmpty()) {
+                    String prefix = (!list.isEmpty() && webTerm.equalsIgnoreCase(list.get(0).label))
+                        ? String.format(Locale.ROOT, "Detected %s (%.0f%%). From the web: ", list.get(0).label, list.get(0).score * 100f)
+                        : "";
+                    return new QaResult(prefix + webAns, "LIVE WEB · VISION", false, lockId);
+                }
+            }
+        }
+
         // 6. General scene summary / "What objects can you see?" / "Describe everything"
         if (list.isEmpty()) {
+            String webFallback = lookupWebZeroKey(question.replaceAll("[?!.]+$", "").trim());
+            if (webFallback != null && !webFallback.isEmpty()) {
+                return new QaResult(webFallback, "LIVE WEB · VISION", false, -1);
+            }
             return new QaResult(
                 "The live camera feed currently shows no confirmed objects above the detection threshold, sir. Ensure lighting is adequate or lower sensitivity in Settings.",
                 "ON-DEVICE", false, -1);
@@ -436,9 +467,108 @@ public final class VisionSceneQA {
             sb.append(" Latest event: ").append(evs.get(0).message);
         }
         if (!hasCloudVisionKey() && !(l.contains("what object") || l.contains("describe") || l.contains("happening") || l.contains("see"))) {
-            sb.append(" For deeper free-form visual reasoning about colors, text, or actions, connect Gemini, OpenAI, or Claude in main JARVIS Settings.");
+            sb.append(" For deeper exact model/logo recognition from pixels, connect a Gemini key in API Hub.");
         }
         return new QaResult(sb.toString(), "ON-DEVICE", false, lockId);
+    }
+
+    private static String normalizeVisionQuery(String raw) {
+        String s = raw == null ? "" : raw.trim().replaceAll("\\s+", " ");
+        if (s.isEmpty()) return s;
+        String[][] pairs = {
+            {"\\bwats\\b", "what is"}, {"\\bwat\\b", "what"}, {"\\bwht\\b", "what"},
+            {"\\biz\\b", "is"}, {"\\bdis\\b", "this"}, {"\\bdat\\b", "that"},
+            {"\\bmesure\\b", "measure"}, {"\\bmeasur\\b", "measure"}, {"\\bmesur\\b", "measure"},
+            {"\\blenth\\b", "length"}, {"\\blenght\\b", "length"}, {"\\bwidht\\b", "width"},
+            {"\\bhight\\b", "height"}, {"\\bheigth\\b", "height"},
+            {"\\bwight\\b", "weight"}, {"\\bwieght\\b", "weight"}, {"\\bhvy\\b", "heavy"},
+            {"\\bserch\\b", "search"}, {"\\bsrch\\b", "search"}, {"\\bgogle\\b", "google"},
+            {"\\bexct\\b", "exact"}, {"\\bexakt\\b", "exact"}, {"\\bobjct\\b", "object"},
+            {"\\bwhoz\\b", "who is"}, {"\\bmovng\\b", "moving"}, {"\\bmving\\b", "moving"},
+            {"\\bteev\\b", "tv"}, {"\\btelivision\\b", "television"}, {"\\bscrn\\b", "screen"},
+            {"\\bexplin\\b", "explain"}, {"\\bexplian\\b", "explain"}, {"\\btrck\\b", "track"},
+            {"\\bcamra\\b", "camera"}, {"\\bvison\\b", "vision"}, {"\\bdmenson\\b", "dimension"},
+            {"\\bweght\\b", "weight"}, {"\\bwait\\b(?=\\s*(?:and|of|is|\\?|$))", "weight"}
+        };
+        String out = s;
+        for (String[] p : pairs) {
+            out = out.replaceAll("(?i)" + p[0], p[1]);
+        }
+        return out.replaceAll("\\s+", " ").trim();
+    }
+
+    private static String extractVisionWebTerm(String q, List<TrackedObject> list) {
+        String l = q.toLowerCase(Locale.ROOT).replaceAll("[?!.]+$", "").trim();
+        if (l.contains("this") || l.contains("that") || l.contains("item") || l.contains("object") || l.contains("exact thing")) {
+            if (list != null && !list.isEmpty()) return list.get(0).label;
+        }
+        String cleaned = q.replaceAll("(?i)^(?:please\\s+)?(?:search(?:\\s+the)?\\s+web\\s+for|google|look\\s+up|what\\s+is\\s+(?:a\\s+|an\\s+|the\\s+)?|who\\s+is\\s+|explain\\s+|tell\\s+me\\s+about\\s+)", "")
+            .replaceAll("[?!.]+$", "").trim();
+        if (cleaned.length() >= 3 && !cleaned.equalsIgnoreCase("this") && !cleaned.equalsIgnoreCase("it")) {
+            return cleaned;
+        }
+        return (list != null && !list.isEmpty()) ? list.get(0).label : "";
+    }
+
+    private String lookupWebZeroKey(String query) {
+        if (query == null || query.trim().length() < 2) return null;
+        String q = query.trim();
+        try {
+            String enc = java.net.URLEncoder.encode(q.replace(' ', '_'), "UTF-8");
+            String wikiJson = getHttpsText("https://en.wikipedia.org/api/rest_v1/page/summary/" + enc);
+            if (wikiJson != null) {
+                JSONObject w = new JSONObject(wikiJson);
+                String extract = w.optString("extract", "").trim();
+                if (!extract.isEmpty() && !"disambiguation".equalsIgnoreCase(w.optString("type"))) {
+                    return extract.length() > 380 ? extract.substring(0, 380) + "..." : extract;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            String enc = java.net.URLEncoder.encode(q, "UTF-8");
+            String ddgJson = getHttpsText("https://api.duckduckgo.com/?q=" + enc + "&format=json&no_html=1&skip_disambig=1");
+            if (ddgJson != null) {
+                JSONObject d = new JSONObject(ddgJson);
+                String ans = d.optString("AbstractText", "").trim();
+                if (ans.isEmpty()) ans = d.optString("Answer", "").trim();
+                if (!ans.isEmpty()) {
+                    return ans.length() > 380 ? ans.substring(0, 380) + "..." : ans;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    private static String getHttpsText(String urlStr) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlStr);
+            if (!"https".equalsIgnoreCase(url.getProtocol()) || isForbiddenHost(url.getHost())) return null;
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(6000);
+            conn.setReadTimeout(7000);
+            conn.setRequestProperty("User-Agent", "JARVIS-Vision/4.0");
+            conn.setRequestProperty("Accept", "application/json");
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) return null;
+            InputStream is = conn.getInputStream();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n, total = 0;
+            while ((n = is.read(buf)) != -1 && total < 196608) {
+                bos.write(buf, 0, n);
+                total += n;
+            }
+            is.close();
+            return bos.toString("UTF-8");
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
     }
 
     private static String buildTelemetrySummary(List<TrackedObject> tracks, List<VisionEvent> events) {
