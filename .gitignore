@@ -20,3 +20,11 @@ android/build/
 *.jks
 *.apk
 *.idsig
+
+# Large bundled offline model weights (distributed via GitHub Release APK)
+android/assets/models/*.gguf
+android/assets/models/*.bin
+android/assets/models/*.onnx
+android/assets/models/*.tflite
+android/assets/models/*.task
+android/.gradle/

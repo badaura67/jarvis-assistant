@@ -1132,10 +1132,11 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         public String getCapabilitiesJson() {
             try {
                 return new JSONObject()
-                    .put("version", "4.2.0")
-                    .put("codename", "PHASE 1 BRAIN")
+                    .put("version", "4.3.0-full")
+                    .put("codename", "FULL OFFLINE PACK")
                     .put("backendStreaming", true)
                     .put("backendConfigured", isBackendAuthenticated())
+                    .put("bundledModels", true)
                     .put("multiHypothesisAsr", true)
                     .put("micRmsTelemetry", true)
                     .put("visionCameraX", true)
@@ -1145,6 +1146,19 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                     .toString();
             } catch (Exception e) {
                 return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public String getBundledModelsJson() {
+            try (InputStream is = getAssets().open("models/manifest.json")) {
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = is.read(buf)) != -1) bos.write(buf, 0, n);
+                return bos.toString("UTF-8");
+            } catch (Exception e) {
+                return "{\"models\":[],\"totalMB\":0}";
             }
         }
 

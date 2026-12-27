@@ -175,6 +175,10 @@
           <strong>Phase 1 Active:</strong> All LLM API keys stay strictly on your FastAPI backend with live SSE streaming (<span class="mono">gemini-3.8-flash</span>). No API keys are stored in this app, and no raw search snippets are ever shown as answers.
         </div>
         <div id="apiStatusList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        <div class="field" style="margin-top:6px;">
+          <label id="bundledModelsLabel">Bundled Offline Models</label>
+          <div id="bundledModelsList" style="display:flex;flex-direction:column;gap:5px;max-height:190px;overflow-y:auto;"></div>
+        </div>
         <button id="goSettingsFromApi" class="btn primary" type="button">Open Connection Settings</button>
       </div>
     </div>
@@ -920,6 +924,18 @@
           `<div class="list-row"><span>LLM API Keys</span><span class="mono" style="color:var(--ok);">BACKEND ONLY</span></div>`,
           `<div class="list-row"><span>Snippet Fallback</span><span class="mono" style="color:var(--ok);">DISABLED</span></div>`
         ].join('');
+
+        let manifest = { models: [], totalMB: 0 };
+        if (hasNative() && window.AndroidJarvis.getBundledModelsJson) {
+          try { manifest = JSON.parse(window.AndroidJarvis.getBundledModelsJson()) || manifest; } catch {}
+        }
+        const items = Array.isArray(manifest.models) ? manifest.models : [];
+        el('bundledModelsLabel').textContent = items.length
+          ? `Bundled Offline Models (${manifest.totalMB || 0} MB)`
+          : 'Bundled Offline Models';
+        el('bundledModelsList').innerHTML = items.length
+          ? items.map((m) => `<div class="list-row"><div style="flex:1;min-width:0;"><strong style="font-size:12px;">${esc(m.name || m.file)}</strong><br/><small style="color:var(--muted);">${esc(m.category || '')} · ${esc(m.mb)} MB</small></div><span class="mono" style="font-size:10px;color:${m.ready ? 'var(--ok)' : 'var(--gold-soft)'};">${m.ready ? 'READY' : 'WEIGHTS ONLY'}</span></div>`).join('')
+          : '<div class="list-row" style="color:var(--muted);"><span>Model manifest available inside Android APK.</span></div>';
       };
 
       const renderTools = () => {
