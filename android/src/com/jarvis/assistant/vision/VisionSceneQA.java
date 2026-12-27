@@ -102,12 +102,14 @@ public final class VisionSceneQA {
 
         // Try configured multimodal vision AI with the actual current JPEG frame
         if (frameCopy != null && !frameCopy.isRecycled() && hasCloudVisionKey()) {
-            String base64Jpeg = encodeScaledJpeg(frameCopy, 768, 76);
+            String base64Jpeg = encodeScaledJpeg(frameCopy, 1024, 82);
             if (!base64Jpeg.isEmpty()) {
-                String sys = "You are J.A.R.V.I.S. Vision, a calm, concise British personal AI assistant analyzing a LIVE camera frame. "
-                    + "Answer strictly from the visible evidence in the image and the on-device telemetry below. "
-                    + "If something is unclear, obscured, too dark, or cannot be verified (for example whether a screen is on or what is in someone's hand), explicitly say so rather than guessing. "
-                    + "Do not infer identity, crime, or suspicious intent from a person's appearance. Keep replies to 1-3 crisp sentences.\n\n"
+                String sys = "You are J.A.R.V.I.S. Vision, a calm, intelligent, concise British personal AI assistant analyzing a LIVE camera frame. "
+                    + "You can answer ANYTHING the user asks while in Vision mode — whether about the camera image, an exact product/item, or a general question. "
+                    + "When identifying an object, use the visible image details (and web search grounding if available) to determine the EXACT thing it is (specific type, brand, model, or variety when discernible). "
+                    + "When the user asks to measure, size, weigh, or identify an object, always provide realistic approximate dimensions (length/height/width in cm and inches) and approximate weight (in g or kg and oz/lb), clearly calling them visual or typical-spec estimates. "
+                    + "If a detail is obscured or cannot be verified, say so honestly rather than fabricating facts. "
+                    + "Do not infer a person's private identity or intent. Keep replies natural for voice playback (2-4 crisp sentences).\n\n"
                     + telemetry;
 
                 QaResult cloud = tryCloudVision(q, sys, base64Jpeg, requestedLock);
@@ -124,10 +126,15 @@ public final class VisionSceneQA {
     private QaResult tryCloudVision(String question, String systemPrompt, String base64Jpeg, int lockId) {
         String geminiKey = getKey("gemini");
         if (!geminiKey.isEmpty()) {
-            String out = callGeminiVision(geminiKey, systemPrompt, question, base64Jpeg);
-            if (out != null && !out.isEmpty()) {
-                return new QaResult(out, "GEMINI VISION", looksUncertain(out), lockId);
-            }
+            // 1. Prefer Gemini 2.5 Flash with Google Search grounding for exact web-verified ID & specs
+            QaResult grounded = callGeminiVision(geminiKey, "gemini-2.5-flash", systemPrompt, question, base64Jpeg, true, lockId);
+            if (grounded != null) return grounded;
+            // 2. Fallback to Gemini 2.0 Flash with Google Search grounding
+            grounded = callGeminiVision(geminiKey, "gemini-2.0-flash", systemPrompt, question, base64Jpeg, true, lockId);
+            if (grounded != null) return grounded;
+            // 3. Fallback without grounding tool (in case key/tier restricts Search grounding)
+            QaResult plain = callGeminiVision(geminiKey, "gemini-2.0-flash", systemPrompt, question, base64Jpeg, false, lockId);
+            if (plain != null) return plain;
         }
         String openaiKey = getKey("openai");
         if (!openaiKey.isEmpty()) {
@@ -153,7 +160,7 @@ public final class VisionSceneQA {
         return null;
     }
 
-    private String callGeminiVision(String apiKey, String sys, String q, String b64) {
+    private QaResult callGeminiVision(String apiKey, String model, String sys, String q, String b64, boolean enableWebSearch, int lockId) {
         try {
             JSONArray parts = new JSONArray()
                 .put(new JSONObject().put("text", q))
@@ -163,14 +170,40 @@ public final class VisionSceneQA {
             JSONObject body = new JSONObject()
                 .put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys))))
                 .put("contents", new JSONArray().put(new JSONObject().put("role", "user").put("parts", parts)))
-                .put("generationConfig", new JSONObject().put("maxOutputTokens", 220));
+                .put("generationConfig", new JSONObject().put("maxOutputTokens", 380));
+            if (enableWebSearch) {
+                body.put("tools", new JSONArray().put(new JSONObject().put("google_search", new JSONObject())));
+            }
             Map<String, String> hdrs = new HashMap<>();
             hdrs.put("x-goog-api-key", apiKey);
-            String resp = postHttpsJson("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent", hdrs, body.toString());
+            String endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent";
+            String resp = postHttpsJson(endpoint, hdrs, body.toString());
             if (resp == null) return null;
             JSONObject j = new JSONObject(resp);
-            return j.getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
-                .getJSONArray("parts").getJSONObject(0).getString("text").trim();
+            JSONObject candidate = j.getJSONArray("candidates").getJSONObject(0);
+            JSONArray respParts = candidate.getJSONObject("content").getJSONArray("parts");
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < respParts.length(); i++) {
+                JSONObject p = respParts.getJSONObject(i);
+                if (p.has("text")) {
+                    if (sb.length() > 0) sb.append(" ");
+                    sb.append(p.optString("text", "").trim());
+                }
+            }
+            String text = sb.toString().trim();
+            if (text.isEmpty()) return null;
+
+            boolean usedWeb = false;
+            JSONObject grounding = candidate.optJSONObject("groundingMetadata");
+            if (grounding != null) {
+                JSONArray queries = grounding.optJSONArray("webSearchQueries");
+                JSONArray chunks = grounding.optJSONArray("groundingChunks");
+                if ((queries != null && queries.length() > 0) || (chunks != null && chunks.length() > 0)) {
+                    usedWeb = true;
+                }
+            }
+            String badge = usedWeb ? "GEMINI WEB VISION" : "GEMINI VISION";
+            return new QaResult(text, badge, looksUncertain(text), lockId);
         } catch (Exception e) {
             return null;
         }
@@ -188,7 +221,7 @@ public final class VisionSceneQA {
             JSONObject body = new JSONObject()
                 .put("model", model)
                 .put("messages", msgs)
-                .put("max_tokens", 220);
+                .put("max_tokens", 380);
             Map<String, String> hdrs = new HashMap<>();
             hdrs.put("Authorization", "Bearer " + apiKey);
             if (isOpenRouter) {
@@ -214,7 +247,7 @@ public final class VisionSceneQA {
                 .put(new JSONObject().put("type", "text").put("text", q));
             JSONObject body = new JSONObject()
                 .put("model", "claude-sonnet-5-5")
-                .put("max_tokens", 220)
+                .put("max_tokens", 380)
                 .put("system", sys)
                 .put("messages", new JSONArray().put(new JSONObject().put("role", "user").put("content", content)));
             Map<String, String> hdrs = new HashMap<>();
@@ -354,6 +387,32 @@ public final class VisionSceneQA {
             return new QaResult("Recent entries and exits: " + String.join(" ", transitions), "ON-DEVICE", false, -1);
         }
 
+        // 5b. Approximate length, height, width & weight estimator (on-device fallback)
+        if (l.contains("measure") || l.contains("size") || l.contains("length") || l.contains("width")
+            || l.contains("height") || l.contains("weight") || l.contains("weigh") || l.contains("heavy")
+            || l.contains("dimension") || l.contains("how big") || l.contains("how long") || l.contains("how tall")) {
+            TrackedObject target = null;
+            if (lockId >= 0) {
+                for (TrackedObject t : list) {
+                    if (t.id == lockId) { target = t; break; }
+                }
+            }
+            if (target == null && !list.isEmpty()) target = list.get(0);
+            if (target == null) {
+                return new QaResult(
+                    "I cannot estimate length or weight yet because no object is clearly detected in view, sir. Point the camera closer or connect a Gemini API key in Settings for web-verified visual sizing.",
+                    "ON-DEVICE · ESTIMATE", true, -1);
+            }
+            String estimate = estimateTypicalSpecs(target.label, target.box);
+            String note = hasCloudVisionKey()
+                ? " (Cloud web vision was unreachable, so this is a typical on-device estimate.)"
+                : " Add a Gemini API key in main JARVIS Settings for exact web-verified product ID, dimensions, and weight.";
+            return new QaResult(
+                String.format(Locale.ROOT, "That appears to be a %s (%.0f%% confidence). Estimated size & weight: %s.%s",
+                    target.label, target.score * 100f, estimate, note),
+                "ON-DEVICE · ESTIMATE", true, target.id);
+        }
+
         // 6. General scene summary / "What objects can you see?" / "Describe everything"
         if (list.isEmpty()) {
             return new QaResult(
@@ -443,6 +502,48 @@ public final class VisionSceneQA {
         String horiz = cx < 0.35f ? "left" : cx > 0.65f ? "right" : "center";
         String vert = cy < 0.33f ? "upper " : cy > 0.67f ? "lower " : "";
         return vert + horiz;
+    }
+
+    private static String estimateTypicalSpecs(String label, RectF box) {
+        String key = label == null ? "" : label.toLowerCase(Locale.ROOT).trim();
+        float fw = box == null ? 0f : Math.max(0f, box.width()) * 100f;
+        float fh = box == null ? 0f : Math.max(0f, box.height()) * 100f;
+        String spec;
+        switch (key) {
+            case "cell phone":
+            case "phone": spec = "~15-16.5 cm tall x 7-8 cm wide (~6-6.5 in), ~170-230 g (6-8 oz)"; break;
+            case "laptop": spec = "~30-36 cm wide x 21-25 cm deep (~12-14 in), ~1.2-2.2 kg (2.6-4.9 lb)"; break;
+            case "tv":
+            case "monitor": spec = "~70-125 cm wide x 42-72 cm tall (depending on 32-55 in class), ~5-15 kg"; break;
+            case "keyboard": spec = "~30-44 cm wide x 12-15 cm deep, ~400-950 g"; break;
+            case "mouse": spec = "~10-13 cm long x 6-7 cm wide, ~60-120 g"; break;
+            case "remote": spec = "~15-21 cm long x 4-5 cm wide, ~80-150 g"; break;
+            case "bottle": spec = "~20-28 cm tall x 6.5-8 cm diameter, ~500-1000 g when full"; break;
+            case "cup":
+            case "mug": spec = "~9-12 cm tall x 8 cm diameter, ~250-400 g empty (~500-700 g full)"; break;
+            case "bowl": spec = "~14-18 cm diameter x 6-8 cm tall, ~250-500 g empty"; break;
+            case "book": spec = "~20-24 cm tall x 13-16 cm wide, ~250-700 g"; break;
+            case "backpack": spec = "~40-50 cm tall x 30-34 cm wide, ~0.6-1.4 kg empty"; break;
+            case "handbag": spec = "~25-35 cm wide x 20-28 cm tall, ~0.4-1.0 kg empty"; break;
+            case "chair": spec = "~45-55 cm wide x 80-95 cm tall, ~4-12 kg"; break;
+            case "couch": spec = "~180-230 cm wide x 80-95 cm tall, ~35-75 kg"; break;
+            case "dining table": spec = "~120-180 cm long x 75-90 cm wide x 75 cm tall, ~20-55 kg"; break;
+            case "bed": spec = "~190-205 cm long x 100-180 cm wide, ~35-90 kg (with mattress)"; break;
+            case "apple":
+            case "orange": spec = "~7-9 cm diameter, ~150-220 g"; break;
+            case "banana": spec = "~16-20 cm long, ~110-140 g"; break;
+            case "clock": spec = "~25-35 cm diameter (wall) or ~10-15 cm (desk), ~0.3-1.2 kg"; break;
+            case "vase": spec = "~20-35 cm tall x 10-15 cm wide, ~0.5-2.0 kg empty"; break;
+            case "car": spec = "~4.0-4.8 m long x 1.7-1.9 m wide x 1.4-1.6 m tall, ~1,100-1,800 kg"; break;
+            case "motorcycle": spec = "~2.0-2.2 m long x 0.8 m wide, ~120-250 kg"; break;
+            case "bicycle": spec = "~1.7-1.8 m long x 1.0-1.1 m tall, ~8-15 kg"; break;
+            case "person": spec = "~155-185 cm typical adult height, ~50-95 kg"; break;
+            case "cat": spec = "~40-50 cm body length (~25 cm tall), ~3.5-5.5 kg"; break;
+            case "dog": spec = "~45-95 cm body length (breed-dependent), ~5-35 kg"; break;
+            default: spec = String.format(Locale.ROOT, "approx. bounding box covers %.0f%% width x %.0f%% height of the camera frame (exact physical cm/kg requires a reference scale or web vision AI)", fw, fh);
+                return spec;
+        }
+        return String.format(Locale.ROOT, "%s (occupies %.0f%% x %.0f%% of frame)", spec, fw, fh);
     }
 
     private static double[] regionLumaStats(Bitmap bmp, RectF norm) {

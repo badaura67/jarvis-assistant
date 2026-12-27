@@ -780,11 +780,11 @@ public final class VisionActivity extends AppCompatActivity {
         chips.setOrientation(LinearLayout.HORIZONTAL);
         chips.setPadding(0, dp(7), 0, dp(6));
         String[] suggestions = {
+            "What is this exact thing?",
+            "Measure length & weight",
+            "Search web for this item",
             "What objects can you see?",
             "Is anyone moving?",
-            "Which objects changed position?",
-            "Did anything enter or leave?",
-            "Is the television switched on?",
             "Describe everything happening"
         };
         for (String s : suggestions) {
@@ -1089,7 +1089,7 @@ public final class VisionActivity extends AppCompatActivity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(glassBg(
-            isUser ? Color.argb(180, 12, 74, 110) : Color.argb(190, 7, 20, 38),
+            isUser ? Color.argb(190, 6, 78, 59) : Color.argb(200, 10, 12, 18),
             isUser ? Color.parseColor("#34D399") : (uncertain ? Color.parseColor("#F59E0B") : Color.argb(135, 16, 185, 129)),
             12, 1f));
         card.setPadding(dp(9), dp(6), dp(9), dp(6));
@@ -1721,8 +1721,7 @@ public final class VisionActivity extends AppCompatActivity {
             voice.speak("Zone monitoring alert is armed, sir. I will inform you when an object enters Zone A.");
             return;
         }
-        if (cmd.contains("track") || cmd.contains("analyze") || cmd.contains("what do you see")
-            || cmd.contains("what is happening") || cmd.contains("explain") || cmd.contains("object") || cmd.contains("tv")) {
+        if (raw != null && !raw.trim().isEmpty()) {
             toggleAskPanel(true);
             submitVisionQuestion(raw);
         }
