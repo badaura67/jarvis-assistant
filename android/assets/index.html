@@ -10,7 +10,6 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="stylesheet" href="./styles.css" />
   <title>J.A.R.V.I.S.</title>
-  <script src="./jarvis_cognitive.js"></script>
 </head>
 <body>
   <div class="app">
@@ -173,7 +172,7 @@
       </div>
       <div class="modal-body">
         <div class="glass-gold" style="padding:10px 12px;border-radius:12px;font-size:12px;color:var(--gold-soft);line-height:1.45;">
-          <strong>Phase 1 Next:</strong> API keys move strictly to your HTTPS FastAPI backend with SSE streaming on <span class="mono">gemini-3.8-flash</span> &amp; <span class="mono">gemini-3.5-flash-lite</span>. Current Phase 0 keeps existing phone settings working for UI testing.
+          <strong>Phase 1 Active:</strong> All LLM API keys stay strictly on your FastAPI backend with live SSE streaming (<span class="mono">gemini-3.8-flash</span>). No API keys are stored in this app, and no raw search snippets are ever shown as answers.
         </div>
         <div id="apiStatusList" style="display:flex;flex-direction:column;gap:6px;"></div>
         <button id="goSettingsFromApi" class="btn primary" type="button">Open Connection Settings</button>
@@ -181,7 +180,7 @@
     </div>
   </div>
 
-  <!-- UPGRADES MODAL (Phase 5 Preview) -->
+  <!-- UPGRADES MODAL (Phase 5 Approval Flow) -->
   <div id="upgradesModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-head">
@@ -189,9 +188,12 @@
         <button class="btn" type="button" data-close="upgradesModal">✕</button>
       </div>
       <div class="modal-body">
+        <div class="glass-gold" style="padding:10px 12px;border-radius:12px;font-size:12px;color:var(--gold-soft);line-height:1.45;">
+          Nothing changes automatically. Review any proposed upgrade below and tap Approve before any code update runs.
+        </div>
         <div class="list-row"><div><strong>Phase 0: Premium HUD</strong><br/><small style="color:var(--muted);">Active on this APK</small></div><span class="mono" style="color:var(--ok);">LIVE</span></div>
-        <div class="list-row"><div><strong>Phase 1: Backend Brain &amp; SSE</strong><br/><small style="color:var(--muted);">Zero phone keys, gemini-3.8-flash streaming</small></div><span class="mono" style="color:var(--gold-soft);">NEXT</span></div>
-        <div class="list-row"><div><strong>Phase 2: Real-Time Voice</strong><br/><small style="color:var(--muted);">gemini-3.8-live speech-to-speech + barge-in</small></div><span class="mono" style="color:var(--muted);">QUEUED</span></div>
+        <div class="list-row"><div><strong>Phase 1: Backend Brain &amp; SSE</strong><br/><small style="color:var(--muted);">Zero phone keys, gemini-3.8-flash streaming</small></div><span class="mono" style="color:var(--ok);">LIVE</span></div>
+        <div class="list-row"><div><strong>Phase 2: Real-Time Voice</strong><br/><small style="color:var(--muted);">gemini-3.8-live speech-to-speech + barge-in</small></div><span class="mono" style="color:var(--gold-soft);">NEXT</span></div>
         <div class="list-row"><div><strong>Phase 3: Camera + Screen Mode</strong><br/><small style="color:var(--muted);">MediaProjection with per-session consent</small></div><span class="mono" style="color:var(--muted);">QUEUED</span></div>
         <div class="list-row"><div><strong>Phase 4: Safe Phone Control</strong><br/><small style="color:var(--muted);">Intents first + opt-in Accessibility + confirmations</small></div><span class="mono" style="color:var(--muted);">QUEUED</span></div>
         <div class="list-row"><div><strong>Phase 5: Approved Self-Updates</strong><br/><small style="color:var(--muted);">Proposals, sandbox test, diff &amp; rollback</small></div><span class="mono" style="color:var(--muted);">QUEUED</span></div>
@@ -231,12 +233,13 @@
       <div class="modal-body">
         <div class="field"><label for="userNameInput">How should Jarvis address you?</label><input id="userNameInput" type="text" placeholder="sir" /></div>
         <div class="field"><label for="personaSelect">Voice Persona</label><select id="personaSelect"><option value="classic">Classic British Butler (Calm &amp; Witty)</option><option value="tactical">Crisp Tactical</option><option value="warm">Warm &amp; Friendly</option></select></div>
-        <div class="field"><label for="elKeyInput">ElevenLabs Key (optional, moving to backend in Phase 1)</label><input id="elKeyInput" type="password" placeholder="Leave blank to keep saved key" /></div>
-        <div class="field"><label for="aiProviderSelect">Provider (Phase 0 testing)</label><select id="aiProviderSelect"><option value="auto">Auto</option><option value="gemini">Google Gemini</option><option value="openai">OpenAI</option><option value="claude">Claude</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="autonomous">Autonomous Local &amp; Web</option></select></div>
-        <div class="field"><label for="aiKeyInput">Provider API Key (temporary until Phase 1 backend)</label><input id="aiKeyInput" type="password" placeholder="Leave blank to keep saved key" /></div>
-        <div style="display:flex;justify-content:space-between;gap:8px;padding-top:4px;">
+        <div class="field"><label for="backendUrlInput">Backend Server URL (HTTPS, or local LAN/Tailscale HTTP)</label><input id="backendUrlInput" type="url" placeholder="https://your-jarvis-backend.example.com" /></div>
+        <div class="field"><label for="backendPassInput">Owner Password (signs in to backend; not stored on phone)</label><input id="backendPassInput" type="password" placeholder="Enter password to sign in" /></div>
+        <div id="backendAuthNote" class="mono" style="font-size:11px;color:var(--muted);">Backend status: checking...</div>
+        <div style="display:flex;justify-content:space-between;gap:8px;padding-top:4px;flex-wrap:wrap;">
           <button id="testVoiceBtn" class="btn" type="button">Test Voice</button>
-          <button id="saveSettingsBtn" class="btn primary" type="button">Save</button>
+          <button id="backendSignOutBtn" class="btn hidden" type="button" style="color:var(--danger-soft);">Sign Out</button>
+          <button id="saveSettingsBtn" class="btn primary" type="button">Save &amp; Connect</button>
         </div>
       </div>
     </div>
@@ -249,6 +252,18 @@
       const hasNative = () => !!(window.AndroidJarvis && window.AndroidJarvis.isAvailable && window.AndroidJarvis.isAvailable());
       const el = (id) => document.getElementById(id);
       const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const decodeEntities = (s) => {
+        let out = String(s || '');
+        if (!out.includes('&')) return out;
+        const ta = document.createElement('textarea');
+        for (let i = 0; i < 2; i++) {
+          ta.innerHTML = out;
+          const next = ta.value;
+          if (next === out) break;
+          out = next;
+        }
+        return out;
+      };
       const safeHref = (u) => /^(?:https?:\/\/|tel:|sms:|mailto:|geo:)/i.test(String(u || '').trim()) ? String(u).trim() : '#';
 
       const STORAGE_KEY = 'jarvis_pwa_state_v5';
@@ -457,25 +472,42 @@
       };
       const nativeGetJson = (url, ms = 9000) => nativeGet(url, ms).then((t) => JSON.parse(t));
 
-      const nativeWebSearch = (q, ms = 12000) => new Promise((resolve, reject) => {
-        const id = 'ws_' + (_httpSeq++);
-        const tid = setTimeout(() => { delete _httpWaiters[id]; reject(new Error('timeout')); }, ms);
-        _httpWaiters[id] = { tid, resolve: (r) => resolve(JSON.parse(r)), reject };
-        window.AndroidJarvis.webSearchAsync(id, q);
-      });
-
-      const nativeCallAi = (pid, sys, prompt, hist, web) => new Promise((resolve, reject) => {
-        const id = 'ai_' + (_httpSeq++);
-        const tid = setTimeout(() => { delete _httpWaiters[id]; reject(new Error('timeout')); }, 26000);
-        _httpWaiters[id] = { tid, resolve: (r) => { try { resolve(JSON.parse(r)); } catch { resolve({ ok: true, text: r }); } }, reject };
-        window.AndroidJarvis.callAiGroundedAsync(id, pid, sys, prompt, JSON.stringify(hist || []), !!web);
-      });
-
-      const getConfiguredProviders = () => {
-        if (hasNative() && window.AndroidJarvis.getConfiguredProvidersJson) {
-          try { return JSON.parse(window.AndroidJarvis.getConfiguredProvidersJson()); } catch { return []; }
+      const _streamWaiters = {};
+      window.__jarvisStreamEvent = (reqId, jsonPayload) => {
+        const handler = _streamWaiters[reqId];
+        if (!handler) return;
+        let evt = null;
+        try { evt = typeof jsonPayload === 'string' ? JSON.parse(jsonPayload) : jsonPayload; }
+        catch { return; }
+        if (!evt) return;
+        handler(evt);
+        if (evt.type === 'done' || evt.type === 'error') {
+          delete _streamWaiters[reqId];
         }
-        return [];
+      };
+
+      const backendLogin = (url, password, ms = 15000) => new Promise((resolve, reject) => {
+        if (!hasNative() || !window.AndroidJarvis.backendLoginAsync) {
+          reject(new Error('Backend login runs inside the Android APK.'));
+          return;
+        }
+        const id = 'bl_' + (_httpSeq++);
+        const tid = setTimeout(() => { delete _httpWaiters[id]; reject(new Error('Login timed out')); }, ms);
+        _httpWaiters[id] = {
+          tid,
+          resolve: (r) => { try { resolve(JSON.parse(r)); } catch { resolve({ ok: true }); } },
+          reject
+        };
+        window.AndroidJarvis.backendLoginAsync(id, url, password);
+      });
+
+      const getBackendStatus = () => {
+        if (hasNative() && window.AndroidJarvis.getBackendUrl) {
+          const url = window.AndroidJarvis.getBackendUrl() || '';
+          const authed = !!(window.AndroidJarvis.isBackendAuthenticated && window.AndroidJarvis.isBackendAuthenticated());
+          return { url, authed };
+        }
+        return { url: '', authed: false };
       };
 
       // ── Voice & Wake Word ──
@@ -525,9 +557,7 @@
         if (kind === 'asr_partial') { if (payload) el('greetingText').textContent = `"${payload}"`; return; }
         if (kind === 'asr_final') {
           micRms = 0;
-          const best = (lastAsrAlts.length > 1 && window.JarvisCognitive?.chooseBestHypothesis)
-            ? window.JarvisCognitive.chooseBestHypothesis(lastAsrAlts)
-            : String(payload || '').trim();
+          const best = String(payload || '').trim();
           lastAsrAlts = [];
           if (!best) { setCoreState('idle'); return; }
           if (wakeEnabled) {
@@ -579,10 +609,11 @@
         } catch {}
       };
 
-      // ── Rich Message Rendering (Full-width cards, streaming reveal, collapsible sources) ──
+      // ── Rich Message Rendering (Full-width cards, real SSE streaming, collapsible sources) ──
       const formatText = (raw) => {
+        const decoded = decodeEntities(raw);
         const blocks = [];
-        const tok = String(raw || '').replace(/```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```/g, (_, _l, code) => {
+        const tok = decoded.replace(/```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```/g, (_, _l, code) => {
           blocks.push(`<pre class="code-block"><code>${esc(code.replace(/\n$/, ''))}</code></pre>`);
           return `\u0000B${blocks.length - 1}\u0000`;
         });
@@ -591,7 +622,34 @@
         return html;
       };
 
-      function renderMessage(msg, streamEffect = false) {
+      const buildSourcesHtml = (msg) => {
+        if (!msg.searchUsed) return '';
+        const list = (msg.sources || []).filter((x) => x && x.url);
+        if (!list.length) return '';
+        return `
+          <div class="sources-wrap">
+            <button type="button" class="sources-toggle"><span>Sources (${list.length})</span><span class="chev">▾</span></button>
+            <div class="sources-list hidden">
+              ${list.slice(0, 5).map((x) => `<a class="source-item" href="${esc(safeHref(x.url))}" target="_blank" rel="noopener noreferrer"><span>${esc(decodeEntities(x.title || x.source || x.url))}</span><span>↗</span></a>`).join('')}
+            </div>
+          </div>`;
+      };
+
+      const bindCardActions = (card, getText) => {
+        card.querySelector('.sources-toggle')?.addEventListener('click', (e) => {
+          const list = card.querySelector('.sources-list');
+          const hide = list.classList.toggle('hidden');
+          e.currentTarget.querySelector('.chev').textContent = hide ? '▾' : '▴';
+        });
+        card.querySelector('.replay-btn').onclick = () => speak(getText());
+        card.querySelector('.copy-btn').onclick = (e) => {
+          navigator.clipboard?.writeText(getText()).catch(() => {});
+          e.currentTarget.textContent = 'Copied';
+          setTimeout(() => { e.currentTarget.textContent = 'Copy'; }, 1200);
+        };
+      };
+
+      function renderMessage(msg) {
         const s = el('chatStream');
         if (msg.role === 'user') {
           const r = document.createElement('div');
@@ -599,29 +657,18 @@
           r.innerHTML = `<div class="user-bubble">${esc(msg.text)}</div>`;
           s.appendChild(r);
           s.scrollTop = s.scrollHeight;
-          return;
+          return r;
         }
+        const displayText = decodeEntities(msg.text);
         const card = document.createElement('article');
         card.className = `ai-card glass${msg.uncertain ? ' uncertain' : ''}`;
-        const srcCount = (msg.sources || []).filter((x) => x.url).length;
-        const assumeHtml = (msg.assumed && msg.assumed.wasCorrected)
-          ? `<div class="ai-assume">Assumed: "${esc(msg.assumed.corrected)}"</div>`
-          : '';
-        const srcHtml = srcCount ? `
-          <div class="sources-wrap">
-            <button type="button" class="sources-toggle"><span>Sources (${srcCount} verified)</span><span class="chev">▾</span></button>
-            <div class="sources-list hidden">
-              ${msg.sources.filter((x) => x.url).slice(0, 4).map((x) => `<a class="source-item" href="${esc(safeHref(x.url))}" target="_blank" rel="noopener noreferrer"><span>${esc(x.title || x.source || x.url)}</span><span>↗</span></a>`).join('')}
-            </div>
-          </div>` : '';
         card.innerHTML = `
           <div class="ai-head">
             <div class="ai-id"><span class="ai-mark">J</span><span>JARVIS</span></div>
-            <span class="ai-tag mono">${esc(msg.tag || (msg.uncertain ? 'Uncertain' : ''))}</span>
+            <span class="ai-tag mono">${esc(msg.tag || (msg.uncertain ? 'Error' : ''))}</span>
           </div>
-          ${assumeHtml}
           <div class="ai-body"></div>
-          ${srcHtml}
+          <div class="sources-slot">${buildSourcesHtml(msg)}</div>
           <div class="ai-foot">
             <span class="mono">${new Date(msg.ts || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
             <div class="ai-actions">
@@ -629,47 +676,111 @@
               <button type="button" class="mini-btn copy-btn">Copy</button>
             </div>
           </div>`;
-        const bodyEl = card.querySelector('.ai-body');
-        if (streamEffect && !state.reducedMotion && msg.text.length < 1800) {
-          let i = 0;
-          const timer = setInterval(() => {
-            i += 6;
-            if (i >= msg.text.length) {
-              clearInterval(timer);
-              bodyEl.innerHTML = formatText(msg.text);
-            } else {
-              bodyEl.textContent = msg.text.slice(0, i);
-            }
-            s.scrollTop = s.scrollHeight;
-          }, 16);
-        } else {
-          bodyEl.innerHTML = formatText(msg.text);
-        }
-        card.querySelector('.sources-toggle')?.addEventListener('click', (e) => {
-          const list = card.querySelector('.sources-list');
-          const hide = list.classList.toggle('hidden');
-          e.currentTarget.querySelector('.chev').textContent = hide ? '▾' : '▴';
-        });
-        card.querySelector('.replay-btn').onclick = () => speak(msg.text);
-        card.querySelector('.copy-btn').onclick = (e) => {
-          navigator.clipboard?.writeText(msg.text).catch(() => {});
-          e.currentTarget.textContent = 'Copied';
-          setTimeout(() => { e.currentTarget.textContent = 'Copy'; }, 1200);
-        };
+        card.querySelector('.ai-body').innerHTML = formatText(displayText);
+        bindCardActions(card, () => displayText);
         s.appendChild(card);
         s.scrollTop = s.scrollHeight;
+        return card;
       }
 
-      const pushMsg = (role, text, meta = {}, doSpeak = false, streamEffect = false) => {
-        const msg = { role, text, ts: Date.now(), ...meta };
+      const pushMsg = (role, text, meta = {}, doSpeak = false) => {
+        const cleanText = role === 'assistant' ? decodeEntities(text) : String(text || '');
+        const msg = { role, text: cleanText, ts: Date.now(), ...meta };
         state.messages.push(msg);
         if (state.messages.length > 40) state.messages = state.messages.slice(-40);
         saveState();
-        renderMessage(msg, streamEffect);
-        if (role === 'assistant' && doSpeak) speak(text);
+        renderMessage(msg);
+        if (role === 'assistant' && doSpeak) speak(cleanText);
       };
 
-      // ── Core Command Engine (Phase 0 bridge; Phase 1 moves brain/keys to FastAPI SSE!) ──
+      const createStreamingCard = () => {
+        const s = el('chatStream');
+        const msg = { role: 'assistant', text: '', ts: Date.now(), searchUsed: false, sources: [], tag: '' };
+        const card = document.createElement('article');
+        card.className = 'ai-card glass';
+        card.innerHTML = `
+          <div class="ai-head">
+            <div class="ai-id"><span class="ai-mark">J</span><span>JARVIS</span></div>
+            <span class="ai-tag mono">Thinking...</span>
+          </div>
+          <div class="ai-body" style="color:var(--muted);">...</div>
+          <div class="sources-slot"></div>
+          <div class="ai-foot">
+            <span class="mono">${new Date(msg.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+            <div class="ai-actions">
+              <button type="button" class="mini-btn replay-btn">Replay</button>
+              <button type="button" class="mini-btn copy-btn">Copy</button>
+            </div>
+          </div>`;
+        const bodyEl = card.querySelector('.ai-body');
+        const tagEl = card.querySelector('.ai-tag');
+        const sourcesSlot = card.querySelector('.sources-slot');
+        bindCardActions(card, () => msg.text);
+        s.appendChild(card);
+        s.scrollTop = s.scrollHeight;
+
+        const updateTag = () => {
+          tagEl.textContent = msg.tag || (msg.searchUsed ? 'Web search' : '');
+        };
+
+        return {
+          appendToken(chunk) {
+            msg.text += decodeEntities(chunk);
+            bodyEl.style.color = '';
+            bodyEl.innerHTML = formatText(msg.text);
+            s.scrollTop = s.scrollHeight;
+          },
+          setSearchUsed(used) {
+            msg.searchUsed = !!used;
+            updateTag();
+          },
+          setSources(list) {
+            msg.sources = Array.isArray(list) ? list.map((x) => ({
+              title: decodeEntities(x.title || x.source || x.url || ''),
+              url: x.url || '',
+              source: decodeEntities(x.source || '')
+            })) : [];
+            if (msg.searchUsed) {
+              sourcesSlot.innerHTML = buildSourcesHtml(msg);
+              card.querySelector('.sources-toggle')?.addEventListener('click', (e) => {
+                const l = card.querySelector('.sources-list');
+                const hide = l.classList.toggle('hidden');
+                e.currentTarget.querySelector('.chev').textContent = hide ? '▾' : '▴';
+              });
+            }
+          },
+          finalize(tagOverride, doSpeak = true) {
+            if (tagOverride) msg.tag = tagOverride;
+            updateTag();
+            bodyEl.style.color = '';
+            bodyEl.innerHTML = formatText(msg.text);
+            state.messages.push(msg);
+            if (state.messages.length > 40) state.messages = state.messages.slice(-40);
+            saveState();
+            s.scrollTop = s.scrollHeight;
+            if (doSpeak && msg.text) speak(msg.text);
+          },
+          fail(errorText) {
+            msg.text = decodeEntities(errorText || 'API request failed.');
+            msg.uncertain = true;
+            msg.tag = 'Error';
+            msg.searchUsed = false;
+            msg.sources = [];
+            card.classList.add('uncertain');
+            tagEl.textContent = 'Error';
+            bodyEl.style.color = '';
+            bodyEl.innerHTML = formatText(msg.text);
+            sourcesSlot.innerHTML = '';
+            state.messages.push(msg);
+            if (state.messages.length > 40) state.messages = state.messages.slice(-40);
+            saveState();
+            s.scrollTop = s.scrollHeight;
+            speak(msg.text);
+          }
+        };
+      };
+
+      // ── Core Command Engine (Phase 1: Backend-only LLM + real SSE streaming, zero snippet fallback) ──
       async function handleCommand(rawInput) {
         const raw = String(rawInput || '').trim();
         if (!raw) return;
@@ -678,19 +789,23 @@
         pushMsg('user', raw);
         setCoreState('thinking');
 
-        const cog = window.JarvisCognitive?.analyzeAndAssume
-          ? window.JarvisCognitive.analyzeAndAssume(raw, { smartCorrect: true })
-          : { raw, corrected: raw, rewrittenQuery: raw, wasCorrected: false };
-        const q = cog.rewrittenQuery || cog.corrected || raw;
-        const l = q.toLowerCase();
+        const l = raw.toLowerCase();
         const t0 = Date.now();
 
         try {
+          // "Update yourself" opens the Upgrades approval flow directly (never searches)
+          if (/\b(?:update|upgrade)\s+(?:yourself|jarvis|the\s+app)\b|\bcheck\s+(?:for\s+)?updates?\b|\bopen\s+upgrades?\b/i.test(l)) {
+            setCoreState('idle');
+            el('upgradesModal').classList.remove('hidden');
+            addLog('Opened Upgrades approval flow');
+            pushMsg('assistant', 'Opening Upgrades. Nothing will change until you review and tap Approve.', { tag: 'Upgrades', searchUsed: false }, true);
+            return;
+          }
           // Vision voice trigger
           if (/\b(open|start|activate)\s+(?:the\s+)?(?:camera|vision)\b/i.test(l) && hasNative()) {
             window.AndroidJarvis.openVision();
             setCoreState('idle');
-            pushMsg('assistant', `Opening Vision camera, ${state.userName}.`, { tag: 'Vision', assumed: cog }, true, true);
+            pushMsg('assistant', `Opening Vision camera, ${state.userName}.`, { tag: 'Vision', searchUsed: false }, true);
             return;
           }
           // Timer
@@ -700,96 +815,93 @@
             timers.push({ id: 't' + Date.now(), label: `${qty}${u} Timer`, endAt: Date.now() + qty * (u === 'h' ? 3600 : u === 'm' ? 60 : 1) * 1000 });
             renderTools();
             setCoreState('idle');
-            pushMsg('assistant', `Timer set for ${qty} ${u === 'h' ? 'hours' : u === 'm' ? 'minutes' : 'seconds'}, ${state.userName}.`, { tag: 'Timer', assumed: cog }, true, true);
+            pushMsg('assistant', `Timer set for ${qty} ${u === 'h' ? 'hours' : u === 'm' ? 'minutes' : 'seconds'}, ${state.userName}.`, { tag: 'Timer', searchUsed: false }, true);
             return;
           }
           // Note
-          const nm = q.match(/^(?:note|remember(?: that)?|remind me to|save)[:\s]+(.+)/i);
+          const nm = raw.match(/^(?:note|remember(?: that)?|remind me to|save)[:\s]+(.+)/i);
           if (nm) {
             state.notes.unshift({ id: 'n' + Date.now(), text: nm[1].trim() });
             saveState(); renderTools();
             setCoreState('idle');
-            pushMsg('assistant', `Noted, ${state.userName}: "${nm[1].trim()}".`, { tag: 'Memory', assumed: cog }, true, true);
+            pushMsg('assistant', `Noted, ${state.userName}: "${nm[1].trim()}".`, { tag: 'Memory', searchUsed: false }, true);
             return;
           }
-          // Weather
-          const wm = q.match(/weather(?:\s+(?:in|for|at))?\s+([a-zA-Z\s,]+)\??$/i);
-          if (wm) {
-            const city = wm[1].trim();
-            const g = await nativeGetJson(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&format=json`);
-            const p = g.results?.[0];
-            if (p) {
-              const w = (await nativeGetJson(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m`)).current;
-              const lat = Date.now() - t0; lastLatency = lat; addLog(`Weather ${p.name} (${lat}ms)`);
-              setCoreState('idle');
-              pushMsg('assistant', `In ${p.name}, it is currently ${w.temperature_2m}°C with ${w.relative_humidity_2m}% humidity and ${w.wind_speed_10m} km/h winds, ${state.userName}.`, {
-                tag: 'Live weather', assumed: cog,
-                sources: [{ title: 'Open-Meteo Weather', url: 'https://open-meteo.com/' }]
-              }, true, true);
-              return;
-            }
+
+          // Every question goes to the backend LLM with conversation history & SSE streaming.
+          // Never fall back to raw search snippets.
+          if (!hasNative() || !window.AndroidJarvis.streamBackendChatAsync) {
+            setCoreState('idle');
+            pushMsg('assistant', 'Backend API is not connected in this browser preview. Open this app in Android and connect your FastAPI backend in Menu → Settings.', {
+              tag: 'Error', uncertain: true, searchUsed: false
+            }, false);
+            return;
           }
 
-          // Configured AI Brain (Phase 0 uses existing native bridge; Phase 1 moves keys to backend!)
-          const providers = getConfiguredProviders();
-          const chain = state.provider !== 'auto' && providers.includes(state.provider)
-            ? [state.provider, ...providers.filter((x) => x !== state.provider)]
-            : providers;
-          if (chain.length && hasNative() && window.AndroidJarvis.callAiGroundedAsync) {
-            const sys = `You are J.A.R.V.I.S., a calm, witty, concise British male butler personal AI. Address the user as "${state.userName}". Answer naturally in 2-4 crisp sentences unless asked for detail. Never paste raw search results. Always say when you are unsure.`;
-            const hist = state.messages.slice(-8, -1).map((m) => ({ role: m.role, content: m.text }));
-            for (const pid of chain) {
-              try {
-                const res = await nativeCallAi(pid, sys, q, hist, true);
-                if (res?.text) {
-                  lastLatency = res.latencyMs || (Date.now() - t0);
-                  addLog(`${pid} (${lastLatency}ms)${res.webGrounded ? ' · web' : ''}`);
-                  setCoreState('idle');
-                  pushMsg('assistant', res.text.trim(), {
-                    tag: res.webGrounded ? 'Web used' : pid,
-                    assumed: cog,
-                    sources: Array.isArray(res.sources) ? res.sources : []
-                  }, true, true);
-                  return;
-                }
-              } catch (e) {
-                addLog(`${pid} failed`, 'ERR');
+          const history = state.messages.slice(-12, -1)
+            .filter((m) => (m.role === 'user' || m.role === 'assistant') && m.text)
+            .map((m) => ({ role: m.role, content: m.text }));
+
+          const reqId = 'chat_' + (_httpSeq++);
+          const card = createStreamingCard();
+          let finished = false;
+          let openedUpgrades = false;
+          let gotTokens = false;
+
+          _streamWaiters[reqId] = (evt) => {
+            if (finished) return;
+            if (evt.type === 'action' && evt.action === 'open_upgrades') {
+              openedUpgrades = true;
+              el('upgradesModal').classList.remove('hidden');
+              return;
+            }
+            if (evt.type === 'search_used') {
+              card.setSearchUsed(!!evt.value);
+              return;
+            }
+            if (evt.type === 'sources') {
+              card.setSources(evt.sources || []);
+              return;
+            }
+            if (evt.type === 'token' && typeof evt.text === 'string' && evt.text) {
+              gotTokens = true;
+              card.appendToken(evt.text);
+              return;
+            }
+            if (evt.type === 'error') {
+              finished = true;
+              lastLatency = Date.now() - t0;
+              addLog(evt.error || 'Backend stream error', 'ERR');
+              setCoreState('idle');
+              card.fail(evt.error || 'Backend API failed. Check that your server is running and an LLM API key is configured on the backend.');
+              return;
+            }
+            if (evt.type === 'done') {
+              finished = true;
+              lastLatency = Date.now() - t0;
+              addLog(`Stream (${lastLatency}ms)${evt.search_used ? ' · web' : ''}`);
+              setCoreState('idle');
+              if (!gotTokens && !openedUpgrades) {
+                card.fail('The backend returned an empty reply. Check the backend logs and LLM API key.');
+                return;
               }
+              card.finalize(openedUpgrades ? 'Upgrades' : (evt.search_used ? 'Web search' : ''), true);
             }
-          }
+          };
 
-          // Zero-key live web fallback (synthesized cleanly, never raw dump)
-          if (hasNative() && window.AndroidJarvis.webSearchAsync) {
-            const ws = await nativeWebSearch(q);
-            const hits = ws?.results || [];
-            if (hits.length) {
-              lastLatency = ws.latencyMs || (Date.now() - t0);
-              addLog(`Web search (${lastLatency}ms)`);
-              const best = hits[0];
-              setCoreState('idle');
-              pushMsg('assistant', `${best.snippet || best.title}`, {
-                tag: 'Web used', assumed: cog,
-                sources: hits.slice(0, 3).map((h) => ({ title: h.title || h.source, url: h.url }))
-              }, true, true);
-              return;
-            }
-          }
-
-          setCoreState('idle');
-          pushMsg('assistant', `I'm not sure about "${raw}" without a live backend AI connected yet, ${state.userName}. Open Menu → API Hub to check status, or Phase 1 will connect your FastAPI backend with gemini-3.8-flash.`, {
-            tag: 'Uncertain', uncertain: true, assumed: cog
-          }, true, true);
+          window.AndroidJarvis.streamBackendChatAsync(reqId, raw, JSON.stringify(history));
         } catch (err) {
           addLog(err.message || 'error', 'ERR');
           setCoreState('idle');
-          pushMsg('assistant', `I ran into a connection issue, ${state.userName}. Please try again shortly.`, { tag: 'Uncertain', uncertain: true }, true, true);
+          pushMsg('assistant', `Error: ${err.message || 'Could not reach the backend API.'}`, { tag: 'Error', uncertain: true, searchUsed: false }, true);
         }
       }
 
       // ── Render Modals & Lists ──
       const renderDev = () => {
+        const bs = getBackendStatus();
         el('devLat').textContent = lastLatency ? `${lastLatency} ms` : '--';
-        el('devEngine').textContent = getConfiguredProviders()[0] || 'Backend pending';
+        el('devEngine').textContent = bs.authed ? 'Backend SSE' : 'Not connected';
         el('devMem').textContent = `${state.notes.length} notes`;
         try {
           const cap = hasNative() ? JSON.parse(window.AndroidJarvis.getCapabilitiesJson()) : {};
@@ -801,9 +913,13 @@
       };
 
       const renderApiModal = () => {
-        const cfg = getConfiguredProviders();
-        const all = ['gemini', 'openai', 'claude', 'deepseek', 'groq', 'openrouter'];
-        el('apiStatusList').innerHTML = all.map((p) => `<div class="list-row"><span style="text-transform:capitalize;font-weight:600;">${p}</span><span class="mono" style="color:${cfg.includes(p) ? 'var(--ok)' : 'var(--muted)'};">${cfg.includes(p) ? 'CONFIGURED' : 'NOT SET'}</span></div>`).join('');
+        const bs = getBackendStatus();
+        el('apiStatusList').innerHTML = [
+          `<div class="list-row"><span>Backend URL</span><span class="mono" style="color:${bs.url ? 'var(--text)' : 'var(--muted)'};max-width:58%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(bs.url || 'NOT SET')}</span></div>`,
+          `<div class="list-row"><span>Owner Session</span><span class="mono" style="color:${bs.authed ? 'var(--ok)' : 'var(--gold-soft)'};">${bs.authed ? 'AUTHENTICATED' : 'SIGN IN NEEDED'}</span></div>`,
+          `<div class="list-row"><span>LLM API Keys</span><span class="mono" style="color:var(--ok);">BACKEND ONLY</span></div>`,
+          `<div class="list-row"><span>Snippet Fallback</span><span class="mono" style="color:var(--ok);">DISABLED</span></div>`
+        ].join('');
       };
 
       const renderTools = () => {
@@ -840,13 +956,21 @@
         if (id === 'devModal') renderDev();
         if (id === 'apiModal') renderApiModal();
         if (id === 'toolsModal') renderTools();
-        if (id === 'settingsModal') {
-          el('userNameInput').value = state.userName || 'sir';
-          el('personaSelect').value = state.persona || 'classic';
-          el('aiProviderSelect').value = state.provider || 'auto';
-        }
+        if (id === 'settingsModal') populateSettingsModal();
         el(id).classList.remove('hidden');
       });
+      const populateSettingsModal = () => {
+        el('userNameInput').value = state.userName || 'sir';
+        el('personaSelect').value = state.persona || 'classic';
+        const bs = getBackendStatus();
+        el('backendUrlInput').value = bs.url || '';
+        el('backendPassInput').value = '';
+        el('backendAuthNote').textContent = bs.authed
+          ? `Connected to ${bs.url}`
+          : (bs.url ? 'URL saved — enter password to sign in' : 'Not connected yet — enter HTTPS backend URL & password');
+        el('backendAuthNote').style.color = bs.authed ? 'var(--ok)' : 'var(--muted)';
+        el('backendSignOutBtn').classList.toggle('hidden', !bs.authed);
+      };
       document.querySelectorAll('[data-action="vision"]').forEach((b) => b.onclick = () => {
         haptic('tap');
         el('menuBackdrop').classList.add('hidden');
@@ -855,7 +979,7 @@
       });
       document.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => el(b.dataset.close).classList.add('hidden'));
       document.querySelectorAll('.modal-backdrop').forEach((m) => m.onclick = (e) => { if (e.target === m) m.classList.add('hidden'); });
-      el('goSettingsFromApi').onclick = () => { el('apiModal').classList.add('hidden'); el('settingsModal').classList.remove('hidden'); };
+      el('goSettingsFromApi').onclick = () => { el('apiModal').classList.add('hidden'); populateSettingsModal(); el('settingsModal').classList.remove('hidden'); };
 
       el('openChatBtn').onclick = () => { haptic('tick'); showView('chat'); };
       el('backHomeBtn').onclick = () => { haptic('tick'); showView('home'); };
@@ -917,26 +1041,51 @@
       };
 
       el('testVoiceBtn').onclick = () => speak(`At your service, ${state.userName || 'sir'}. Systems are nominal.`);
-      el('saveSettingsBtn').onclick = () => {
+      el('backendSignOutBtn').onclick = () => {
+        if (hasNative() && window.AndroidJarvis.clearBackendSession) {
+          window.AndroidJarvis.clearBackendSession();
+        }
+        populateSettingsModal();
+        addLog('Signed out of backend');
+        showToast('Signed out of backend');
+      };
+      el('saveSettingsBtn').onclick = async () => {
         state.userName = el('userNameInput').value.trim() || 'sir';
         state.persona = el('personaSelect').value;
-        state.provider = el('aiProviderSelect').value;
-        const elKey = el('elKeyInput').value.trim();
-        const aiKey = el('aiKeyInput').value.trim();
-        if (hasNative() && elKey) window.AndroidJarvis.setElevenLabsConfig(elKey, 'onwK4e9ZLuTAKqWW03F9');
-        if (hasNative() && aiKey && state.provider !== 'auto' && state.provider !== 'autonomous') {
-          window.AndroidJarvis.setProviderKey(state.provider, aiKey);
-        }
-        el('elKeyInput').value = '';
-        el('aiKeyInput').value = '';
         saveState();
+        const url = el('backendUrlInput').value.trim();
+        const pass = el('backendPassInput').value;
+        if (hasNative() && window.AndroidJarvis.setBackendUrl && url) {
+          window.AndroidJarvis.setBackendUrl(url);
+        }
+        if (url && pass) {
+          el('saveSettingsBtn').disabled = true;
+          el('backendAuthNote').textContent = 'Signing in to backend...';
+          el('backendAuthNote').style.color = 'var(--cyan-soft)';
+          try {
+            await backendLogin(url, pass);
+            el('backendPassInput').value = '';
+            addLog('Connected to backend');
+            showToast('Connected to backend');
+            el('settingsModal').classList.add('hidden');
+            setCoreState('idle');
+          } catch (err) {
+            el('backendAuthNote').textContent = `Sign-in failed: ${err.message || 'Check URL and password'}`;
+            el('backendAuthNote').style.color = 'var(--danger-soft)';
+            addLog('Backend login failed', 'ERR');
+          } finally {
+            el('saveSettingsBtn').disabled = false;
+          }
+          return;
+        }
+        el('backendPassInput').value = '';
         el('settingsModal').classList.add('hidden');
         setCoreState('idle');
         showToast('Settings saved');
       };
 
       // Init
-      state.messages.forEach((m) => renderMessage(m, false));
+      state.messages.forEach((m) => renderMessage(m));
       setCoreState('idle');
       syncWakeChip();
       updateBattery();

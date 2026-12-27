@@ -15,10 +15,13 @@ Also serves the upgraded futuristic dark-blue holographic PWA from `jarvis/stati
 
 from __future__ import annotations
 
+import html
+import json
+import re
 from typing import Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -59,6 +62,11 @@ class LoginRequest(BaseModel):
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
+
+
+class ChatStreamRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=4000)
+    history: list[dict[str, str]] = Field(default_factory=list)
 
 
 class MemoryCreateRequest(BaseModel):
@@ -305,6 +313,84 @@ def create_app(config: JarvisConfig | None = None) -> FastAPI:
     @app.post("/api/chat")
     def chat(body: ChatRequest, _session: dict = Depends(require_owner)) -> dict[str, Any]:
         return rt.brain.process(body.message, actor="owner")
+
+    @app.post("/api/chat/stream")
+    def chat_stream(body: ChatStreamRequest, _session: dict = Depends(require_owner)) -> StreamingResponse:
+        rt.failsafe.ensure_operational()
+        raw_msg = body.message.strip()
+
+        def _sse(event: dict[str, Any]) -> str:
+            return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+        def _event_gen():
+            # Route "update yourself" directly to the Upgrades approval flow (never search)
+            if re.search(r"^\s*(?:please\s+)?(?:update|upgrade)\s+(?:yourself|jarvis|app|the\s+app)\b|^\s*(?:check\s+for\s+updates|open\s+upgrades)\s*[.?!]*$", raw_msg, re.IGNORECASE):
+                msg = (
+                    f"Opening your Upgrades approval panel, {rt.config.owner_name}. "
+                    "Nothing will be changed until you review and approve a proposal."
+                )
+                yield _sse({"type": "action", "action": "open_upgrades"})
+                yield _sse({"type": "token", "text": msg})
+                yield _sse({"type": "done", "provider": "system", "model": "upgrade_router", "search_used": False, "sources": []})
+                return
+
+            # Build concise system prompt with owner preferences from encrypted memory
+            mem_notes: list[str] = []
+            try:
+                if rt.permissions.is_allowed("memory", "read"):
+                    for item in rt.memory.list(limit=6, actor="system")[:6]:
+                        txt = str(item.get("content", "")).strip()
+                        if txt:
+                            mem_notes.append(f"- {txt[:160]}")
+            except Exception:
+                pass
+
+            mem_block = ("\n\nOwner notes/preferences:\n" + "\n".join(mem_notes)) if mem_notes else ""
+            system_prompt = (
+                f"You are J.A.R.V.I.S., a calm, witty, concise British male butler personal AI assistant. "
+                f"Address the user as \"{rt.config.owner_name}\". "
+                "Answer in natural, complete sentences—never paste raw search snippets. "
+                "Use web search ONLY when current news, live facts, weather, prices, or recent events are needed; "
+                "do NOT search for greetings, simple math (like 1 + 1), or general knowledge. "
+                "If you are unsure about something or cannot confirm a live fact, say so honestly."
+                f"{mem_block}"
+            )
+
+            clean_history = [
+                {"role": ("user" if str(t.get("role")) == "user" else "assistant"), "content": str(t.get("content", ""))[:2000]}
+                for t in body.history[-12:]
+                if str(t.get("content", "")).strip()
+            ]
+
+            def _web_search_adapter(query: str) -> list[dict[str, str]]:
+                try:
+                    res = rt.browser.search(query=query, max_results=5)
+                    items = res.get("results") or []
+                    out: list[dict[str, str]] = []
+                    for it in items:
+                        out.append({
+                            "title": html.unescape(str(it.get("title", "")).strip()),
+                            "snippet": html.unescape(str(it.get("snippet", "")).strip()),
+                            "url": str(it.get("url", "")).strip(),
+                        })
+                    return out
+                except Exception:
+                    return []
+
+            collected_text: list[str] = []
+            for ev in rt.llm.stream_chat(raw_msg, system_prompt, clean_history, web_search_fn=_web_search_adapter):
+                if ev.get("type") == "token":
+                    collected_text.append(str(ev.get("text", "")))
+                yield _sse(ev)
+
+            if collected_text:
+                rt.audit.record("chat_stream_complete", actor="owner", details={"chars": len("".join(collected_text))})
+
+        return StreamingResponse(
+            _event_gen(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     @app.get("/api/tasks")
     def tasks(_session: dict = Depends(require_owner)) -> dict[str, Any]:

@@ -1132,11 +1132,10 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         public String getCapabilitiesJson() {
             try {
                 return new JSONObject()
-                    .put("version", "4.0.0")
-                    .put("codename", "NEURAL PRIME")
-                    .put("webSearch", true)
-                    .put("pageReader", true)
-                    .put("googleSearchGrounding", true)
+                    .put("version", "4.2.0")
+                    .put("codename", "PHASE 1 BRAIN")
+                    .put("backendStreaming", true)
+                    .put("backendConfigured", isBackendAuthenticated())
                     .put("multiHypothesisAsr", true)
                     .put("micRmsTelemetry", true)
                     .put("visionCameraX", true)
@@ -1148,6 +1147,210 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
                 return "{}";
             }
         }
+
+        @JavascriptInterface
+        public void setBackendUrl(String url) {
+            if (prefs == null) return;
+            String clean = url == null ? "" : url.trim();
+            while (clean.endsWith("/")) clean = clean.substring(0, clean.length() - 1);
+            prefs.edit().putString("backend_url", clean).apply();
+        }
+
+        @JavascriptInterface
+        public String getBackendUrl() {
+            return prefs != null ? prefs.getString("backend_url", "") : "";
+        }
+
+        @JavascriptInterface
+        public boolean isBackendAuthenticated() {
+            if (prefs == null) return false;
+            return !prefs.getString("backend_url", "").trim().isEmpty()
+                && !prefs.getString("backend_token", "").trim().isEmpty();
+        }
+
+        @JavascriptInterface
+        public void clearBackendSession() {
+            if (prefs == null) return;
+            prefs.edit().remove("backend_token").apply();
+        }
+
+        @JavascriptInterface
+        public void backendLoginAsync(String reqId, String rawUrl, String password) {
+            new Thread(() -> {
+                HttpURLConnection conn = null;
+                try {
+                    String base = rawUrl == null ? "" : rawUrl.trim();
+                    while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+                    if (base.isEmpty()) {
+                        emitHttp(reqId, false, 400, "Backend URL is required.");
+                        return;
+                    }
+                    URL url = new URL(base + "/api/auth/login");
+                    if (!isAllowedBackendScheme(url)) {
+                        emitHttp(reqId, false, 403, "Backend URL must use https:// (or local LAN/Tailscale http://).");
+                        return;
+                    }
+                    conn = (HttpURLConnection) url.openConnection();
+                    conn.setRequestMethod("POST");
+                    conn.setConnectTimeout(8000);
+                    conn.setReadTimeout(12000);
+                    conn.setDoOutput(true);
+                    conn.setRequestProperty("Content-Type", "application/json");
+                    JSONObject body = new JSONObject().put("password", password == null ? "" : password);
+                    try (OutputStream os = conn.getOutputStream()) {
+                        os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                    }
+                    int code = conn.getResponseCode();
+                    InputStream is = code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream();
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    if (is != null) {
+                        byte[] buf = new byte[4096];
+                        int n;
+                        while ((n = is.read(buf)) != -1) bos.write(buf, 0, n);
+                        is.close();
+                    }
+                    String text = bos.toString("UTF-8");
+                    if (code >= 200 && code < 300) {
+                        JSONObject j = new JSONObject(text);
+                        String token = j.optString("token", "").trim();
+                        if (!token.isEmpty() && prefs != null) {
+                            prefs.edit()
+                                .putString("backend_url", base)
+                                .putString("backend_token", token)
+                                .apply();
+                        }
+                        emitHttp(reqId, true, code, j.toString());
+                    } else {
+                        emitHttp(reqId, false, code, text.isEmpty() ? ("HTTP " + code) : text);
+                    }
+                } catch (Exception e) {
+                    emitHttp(reqId, false, 0, e.getMessage() == null ? "Could not reach backend" : e.getMessage());
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void streamBackendChatAsync(String reqId, String message, String historyJson) {
+            new Thread(() -> {
+                HttpURLConnection conn = null;
+                try {
+                    String base = prefs != null ? prefs.getString("backend_url", "").trim() : "";
+                    String token = prefs != null ? prefs.getString("backend_token", "").trim() : "";
+                    if (base.isEmpty()) {
+                        emitStreamEvent(reqId, new JSONObject()
+                            .put("type", "error")
+                            .put("code", "backend_missing")
+                            .put("error", "No backend server URL is configured. Open Menu -> Settings and connect your FastAPI backend."));
+                        return;
+                    }
+                    if (token.isEmpty()) {
+                        emitStreamEvent(reqId, new JSONObject()
+                            .put("type", "error")
+                            .put("code", "auth_required")
+                            .put("error", "Backend session required. Open Menu -> Settings and sign in with your owner password."));
+                        return;
+                    }
+                    while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+                    URL url = new URL(base + "/api/chat/stream");
+                    if (!isAllowedBackendScheme(url)) {
+                        emitStreamEvent(reqId, new JSONObject()
+                            .put("type", "error")
+                            .put("code", "insecure_url")
+                            .put("error", "Backend URL must use https:// (or local LAN/Tailscale http://)."));
+                        return;
+                    }
+                    JSONArray history = new JSONArray();
+                    if (historyJson != null && !historyJson.trim().isEmpty()) {
+                        try { history = new JSONArray(historyJson); } catch (Exception ignored) {}
+                    }
+                    JSONObject body = new JSONObject()
+                        .put("message", message == null ? "" : message)
+                        .put("history", history);
+
+                    conn = (HttpURLConnection) url.openConnection();
+                    conn.setRequestMethod("POST");
+                    conn.setConnectTimeout(10000);
+                    conn.setReadTimeout(60000);
+                    conn.setDoOutput(true);
+                    conn.setRequestProperty("Content-Type", "application/json");
+                    conn.setRequestProperty("Accept", "text/event-stream");
+                    conn.setRequestProperty("Authorization", "Bearer " + token);
+                    try (OutputStream os = conn.getOutputStream()) {
+                        os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                    }
+                    int code = conn.getResponseCode();
+                    if (code < 200 || code >= 300) {
+                        InputStream es = conn.getErrorStream();
+                        String errText = "HTTP " + code;
+                        if (es != null) {
+                            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                            byte[] buf = new byte[4096];
+                            int n;
+                            while ((n = es.read(buf)) != -1) bos.write(buf, 0, n);
+                            es.close();
+                            String raw = bos.toString("UTF-8").trim();
+                            if (!raw.isEmpty()) errText = raw.length() > 240 ? raw.substring(0, 240) : raw;
+                        }
+                        if (code == 401 && prefs != null) {
+                            prefs.edit().remove("backend_token").apply();
+                            errText = "Backend session expired. Open Menu -> Settings and sign in again.";
+                        }
+                        emitStreamEvent(reqId, new JSONObject()
+                            .put("type", "error")
+                            .put("code", "http_" + code)
+                            .put("error", errText));
+                        return;
+                    }
+
+                    java.io.BufferedReader br = new java.io.BufferedReader(
+                        new java.io.InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
+                    String line;
+                    while ((line = br.readLine()) != null) {
+                        String trimmed = line.trim();
+                        if (trimmed.startsWith("data:")) {
+                            String payload = trimmed.substring(5).trim();
+                            if (!payload.isEmpty()) {
+                                emitStreamEventRaw(reqId, payload);
+                            }
+                        }
+                    }
+                    br.close();
+                } catch (Exception e) {
+                    try {
+                        emitStreamEvent(reqId, new JSONObject()
+                            .put("type", "error")
+                            .put("code", "network_error")
+                            .put("error", "Could not reach backend API: " + (e.getMessage() == null ? "network error" : e.getMessage())));
+                    } catch (Exception ignored) {}
+                } finally {
+                    if (conn != null) conn.disconnect();
+                }
+            }).start();
+        }
+    }
+
+    private static boolean isAllowedBackendScheme(URL url) {
+        String proto = url.getProtocol() == null ? "" : url.getProtocol().toLowerCase(Locale.ROOT);
+        if ("https".equals(proto)) return true;
+        if ("http".equals(proto)) {
+            String host = url.getHost() == null ? "" : url.getHost().toLowerCase(Locale.ROOT);
+            return "localhost".equals(host) || "127.0.0.1".equals(host)
+                || host.startsWith("192.168.") || host.startsWith("10.")
+                || host.startsWith("100.") || host.endsWith(".ts.net") || host.endsWith(".local");
+        }
+        return false;
+    }
+
+    private void emitStreamEvent(String reqId, JSONObject event) {
+        emitStreamEventRaw(reqId, event.toString());
+    }
+
+    private void emitStreamEventRaw(String reqId, String jsonPayload) {
+        String safeId = JSONObject.quote(reqId == null ? "" : reqId);
+        String safeBody = JSONObject.quote(jsonPayload == null ? "{}" : jsonPayload);
+        emitJs("window.__jarvisStreamEvent && window.__jarvisStreamEvent(" + safeId + "," + safeBody + ")");
     }
 
     private JSONObject invokeGeminiBlocking(String apiKey, String sysPrompt, String userPrompt, JSONArray history, boolean enableWebSearch) {
@@ -1526,15 +1729,37 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
     }
 
     private static String decodeHtmlEntities(String s) {
-        if (s == null) return "";
-        return s.replace("&amp;", "&")
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&quot;", "\"")
-            .replace("&#39;", "'")
+        if (s == null || s.isEmpty()) return "";
+        String out = s.replace("&quot;", "\"")
             .replace("&apos;", "'")
             .replace("&nbsp;", " ")
-            .replace("&#x27;", "'");
+            .replace("&lt;", "<")
+            .replace("&gt;", ">");
+        // Decode decimal numeric entities like &#039; &#39; &#8217;
+        Matcher dec = Pattern.compile("&#(\\d+);").matcher(out);
+        StringBuffer sb = new StringBuffer();
+        while (dec.find()) {
+            try {
+                int cp = Integer.parseInt(dec.group(1));
+                dec.appendReplacement(sb, Matcher.quoteReplacement(new String(Character.toChars(cp))));
+            } catch (Exception e) {
+                dec.appendReplacement(sb, Matcher.quoteReplacement(dec.group(0)));
+            }
+        }
+        dec.appendTail(sb);
+        // Decode hex numeric entities like &#x27; &#x2019;
+        Matcher hex = Pattern.compile("&#x([0-9a-fA-F]+);").matcher(sb.toString());
+        StringBuffer sb2 = new StringBuffer();
+        while (hex.find()) {
+            try {
+                int cp = Integer.parseInt(hex.group(1), 16);
+                hex.appendReplacement(sb2, Matcher.quoteReplacement(new String(Character.toChars(cp))));
+            } catch (Exception e) {
+                hex.appendReplacement(sb2, Matcher.quoteReplacement(hex.group(0)));
+            }
+        }
+        hex.appendTail(sb2);
+        return sb2.toString().replace("&amp;", "&");
     }
 
     private static final class HttpResp {
