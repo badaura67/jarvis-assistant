@@ -97,7 +97,7 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
 
         // Configure WebView safely
         webView = new WebView(this);
-        webView.setBackgroundColor(0xFF06070B);
+        webView.setBackgroundColor(0xFF04060A);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -487,6 +487,22 @@ public class MainActivity extends Activity implements TextToSpeech.OnInitListene
         @JavascriptInterface
         public boolean isAvailable() {
             return true;
+        }
+
+        @JavascriptInterface
+        public void hapticTick(String kind) {
+            mainHandler.post(() -> {
+                if (webView == null) return;
+                try {
+                    int flag = "heavy".equalsIgnoreCase(kind)
+                        ? android.view.HapticFeedbackConstants.LONG_PRESS
+                        : "tap".equalsIgnoreCase(kind)
+                            ? android.view.HapticFeedbackConstants.VIRTUAL_KEY
+                            : android.view.HapticFeedbackConstants.CLOCK_TICK;
+                    webView.performHapticFeedback(flag, android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                } catch (Throwable ignored) {
+                }
+            });
         }
 
         @JavascriptInterface

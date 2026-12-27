@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#06070b</item>
-        <item name="android:statusBarColor">#06070b</item>
-        <item name="android:navigationBarColor">#06070b</item>
-        <item name="android:colorPrimary">#10b981</item>
-        <item name="android:colorAccent">#34d399</item>
+        <item name="android:windowBackground">#04060a</item>
+        <item name="android:statusBarColor">#04060a</item>
+        <item name="android:navigationBarColor">#04060a</item>
+        <item name="android:colorPrimary">#22d3ee</item>
+        <item name="android:colorAccent">#eab308</item>
     </style>
 
     <style name="VisionTheme" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">#06070b</item>
-        <item name="android:statusBarColor">#06070b</item>
-        <item name="android:navigationBarColor">#06070b</item>
-        <item name="colorPrimary">#10b981</item>
-        <item name="colorPrimaryDark">#06070b</item>
-        <item name="colorAccent">#34d399</item>
+        <item name="android:windowBackground">#04060a</item>
+        <item name="android:statusBarColor">#04060a</item>
+        <item name="android:navigationBarColor">#04060a</item>
+        <item name="colorPrimary">#22d3ee</item>
+        <item name="colorPrimaryDark">#04060a</item>
+        <item name="colorAccent">#eab308</item>
     </style>
 </resources>

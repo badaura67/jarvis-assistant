@@ -1,12 +1,12 @@
 {
-  "name": "J.A.R.V.I.S. v4.0 Neural AI",
+  "name": "J.A.R.V.I.S. — Premium HUD",
   "short_name": "J.A.R.V.I.S.",
-  "description": "High-level personal AI assistant with Cognitive Spell/Intent Inference, Live Web Search & Reader, Gemini 2.5 Grounding, Neural API Hub, and Vision HUD.",
+  "description": "Minimal sci-fi frosted-glass personal AI assistant with animated energy core, streaming chat, slide-up command menu, and live voice.",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#06070b",
-  "theme_color": "#10b981",
+  "background_color": "#04060a",
+  "theme_color": "#22d3ee",
   "icons": [
     {
       "src": "./icon.svg",
